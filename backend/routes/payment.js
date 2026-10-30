@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const axios = require('axios');
+const Payment = require('../models/Payment');
 
 // Helper to generate Safaricom timestamp (YYYYMMDDHHmmss)
 const getTimestamp = () => {
@@ -15,7 +16,7 @@ const getTimestamp = () => {
 
 // Route to trigger STK Push
 router.post('/stkpush', async (req, res) => {
-  const { phone, amount } = req.body; // phone format: 2547XXXXXXXX
+  const { phone, amount, propertyId, userId } = req.body; // phone format: 2547XXXXXXXX
   
   try {
     // 1. Get OAuth Access Token from Safaricom
@@ -46,6 +47,17 @@ router.post('/stkpush', async (req, res) => {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
 
+    // 4. Save payment record to MongoDB as Pending
+    const newPayment = new Payment({
+      user: userId || undefined,
+      property: propertyId || undefined,
+      amount: Number(amount),
+      phone,
+      checkoutRequestId: stkResponse.data.CheckoutRequestID,
+      status: 'Pending'
+    });
+    await newPayment.save();
+
     res.status(200).json({
       success: true,
       message: 'STK push sent successfully. Check your phone to enter PIN.',
@@ -61,15 +73,34 @@ router.post('/stkpush', async (req, res) => {
 });
 
 // Route to receive callback results from Safaricom after user inputs PIN
-router.post('/callback', (req, res) => {
-  const callbackData = req.body.Body.stkCallback;
-  
-  if (callbackData.ResultCode === 0) {
-    // Transaction successful! Extract receipt number and update database orders/bookings here.
-    console.log('Payment successful:', callbackData.CallbackMetadata);
-  } else {
-    // Transaction failed or canceled by user
-    console.log('Payment failed:', callbackData.ResultDesc);
+router.post('/callback', async (req, res) => {
+  try {
+    const callbackData = req.body.Body.stkCallback;
+    const checkoutRequestId = callbackData.CheckoutRequestID;
+    
+    if (callbackData.ResultCode === 0) {
+      // Transaction successful! Extract receipt number and update database record
+      const meta = callbackData.CallbackMetadata.Item;
+      const receiptObj = meta.find(item => item.Name === 'MpesaReceiptNumber');
+      const receiptNumber = receiptObj ? receiptObj.Value : '';
+
+      await Payment.findOneAndUpdate(
+        { checkoutRequestId },
+        { status: 'Completed', mpesaReceiptNumber: receiptNumber }
+      );
+
+      console.log('Payment successful & saved to DB:', receiptNumber);
+    } else {
+      // Transaction failed or canceled by user
+      await Payment.findOneAndUpdate(
+        { checkoutRequestId },
+        { status: 'Failed' }
+      );
+
+      console.log('Payment failed:', callbackData.ResultDesc);
+    }
+  } catch (err) {
+    console.error('Error handling payment callback:', err);
   }
 
   res.status(200).json({ received: true });

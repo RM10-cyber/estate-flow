@@ -12,13 +12,13 @@ app.use(express.json());
 // Import Routes
 const authRoutes = require('./routes/auth');
 const propertyRoutes = require('./routes/properties');
-const emailInquiriesRoutes = require('./routes/emailInquiries');
+const inquiryRoutes = require('./routes/inquiries'); // Updated to import database-backed inquiries router
 const paymentRoutes = require('./routes/payment');
 
 // Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/properties', propertyRoutes);
-app.use('/api/inquiries', emailInquiriesRoutes);
+app.use('/api/inquiries', inquiryRoutes);
 app.use('/api/payment', paymentRoutes);
 
 // Connect to MongoDB Atlas

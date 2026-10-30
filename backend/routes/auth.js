@@ -5,14 +5,14 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 // @route   POST /api/auth/register
-// @desc    Register a new user (Customer/Buyer or Agent/Staff)
+// @desc    Register a new user (Customer or Staff/Agent only)
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
 
-    // Prevent anyone from registering as an admin if they try to hack the request payload
+    // Security check: Prevent public user registration as admin
     if (role === 'admin') {
-      return res.status(400).json({ message: 'Admin registration is disabled.' });
+      return res.status(403).json({ message: 'Unauthorized: Cannot register as admin publicly.' });
     }
 
     // Check if user already exists
@@ -25,12 +25,12 @@ router.post('/register', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create new user
+    // Create new user (default to buyer if role isn't agent)
     user = new User({
       name,
       email,
       password: hashedPassword,
-      role: role === 'agent' ? 'agent' : 'buyer' // defaults to buyer/customer
+      role: role === 'agent' ? 'agent' : 'buyer'
     });
 
     await user.save();
