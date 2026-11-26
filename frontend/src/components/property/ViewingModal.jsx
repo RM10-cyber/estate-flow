@@ -3,11 +3,14 @@ import Modal from '../ui/Modal';
 import Field, { FormMessage } from '../ui/Field';
 import RollText from '../layout/RollText';
 import Spinner from '../ui/Spinner';
+import MpesaPay from '../payment/MpesaPay';
+import { useToast } from '../../context/ToastContext';
 import { parseError, propertyApi, viewingApi } from '../../services/api';
 import { formatKES, formatLongDate, nairobiDate } from '../../utils/format';
 
 const REASON = { booked: 'Booked', past: 'Passed', closed: 'Closed', unavailable: 'Unavailable' };
 const MAX_DAYS = 90;
+const PAY_WINDOW = 30; // minutes an unpaid booking holds its slot (MPESA_PAY_WINDOW_MINUTES)
 
 /* "Book a viewing": date -> live slot availability -> optional message -> request.
    onUnauthorized(draft) is called on 401 (session expired) so the page can send the user to
@@ -22,6 +25,9 @@ export default function ViewingModal({ open, onClose, property, draft, onUnautho
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState(null);
+  const [paid, setPaid] = useState(null);
+  const toast = useToast();
+  const toastPaid = () => toast.success('Payment received. Your request was sent to the agent.');
 
   // Reset / restore when opened.
   useEffect(() => {
@@ -29,7 +35,7 @@ export default function ViewingModal({ open, onClose, property, draft, onUnautho
     setDate(draft?.date || '');
     setSlot(draft?.timeSlot || '');
     setMessage(draft?.message || '');
-    setErrors({}); setFormError(''); setBooked(null); setAvail(null);
+    setErrors({}); setFormError(''); setBooked(null); setPaid(null); setAvail(null);
   }, [open, draft]);
 
   const loadSlots = (d) => {
@@ -81,17 +87,41 @@ export default function ViewingModal({ open, onClose, property, draft, onUnautho
   };
 
   if (booked) {
+    const needsFee = booked.fee?.amount > 0;
+    const summary = (
+      <dl className="grid grid-cols-[110px_1fr] gap-y-3 border-y border-mute-light py-5 text-[14px]">
+        <dt className="text-[#8a8986]">Property</dt><dd>{property.title}</dd>
+        <dt className="text-[#8a8986]">Date</dt><dd>{formatLongDate(booked.date)}</dd>
+        <dt className="text-[#8a8986]">Time</dt><dd>{booked.timeSlot}</dd>
+        {booked.agent && (<><dt className="text-[#8a8986]">Agent</dt><dd>{booked.agent.name} · {booked.agent.phone || booked.agent.email}</dd></>)}
+      </dl>
+    );
+
+    // Step 2 of 2 when there is a fee: pay with M-Pesa before the request reaches the agent.
+    if (needsFee && !paid) {
+      return (
+        <Modal open={open} onClose={onClose} title="Pay viewing fee with M-Pesa" subtitle={`Step 2 of 2 · Your slot is held for ${PAY_WINDOW} minutes`}>
+          {summary}
+          <div className="mt-6">
+            <MpesaPay
+              viewing={booked}
+              onPaid={(v) => { setPaid(v); toastPaid?.(v); }}
+              onLater={onClose}
+              laterLabel="Pay later from My viewings"
+            />
+          </div>
+        </Modal>
+      );
+    }
+
     return (
-      <Modal open={open} onClose={onClose} title="Viewing requested" subtitle="We emailed you the details. The agent will confirm soon.">
-        <dl className="grid grid-cols-[110px_1fr] gap-y-3 border-y border-mute-light py-5 text-[14px]">
-          <dt className="text-[#8a8986]">Property</dt><dd>{property.title}</dd>
-          <dt className="text-[#8a8986]">Date</dt><dd>{formatLongDate(booked.date)}</dd>
-          <dt className="text-[#8a8986]">Time</dt><dd>{booked.timeSlot}</dd>
-          <dt className="text-[#8a8986]">Status</dt><dd className="capitalize">{booked.status}</dd>
-          {booked.agent && (<><dt className="text-[#8a8986]">Agent</dt><dd>{booked.agent.name} · {booked.agent.phone || booked.agent.email}</dd></>)}
-        </dl>
-        {booked.fee?.amount > 0 && (
-          <p className="mt-5 text-[14px]">A viewing fee of <strong>{formatKES(booked.fee.amount)}</strong> is payable with M-Pesa before the visit.</p>
+      <Modal open={open} onClose={onClose} title={needsFee ? 'Viewing booked and paid' : 'Viewing requested'} subtitle="We emailed you the details. The agent will confirm soon.">
+        {summary}
+        {needsFee && (
+          <p className="mt-5 flex items-center gap-2 text-[14px]" data-testid="paid-summary">
+            <span className="rounded-pill bg-[#dff3e2] px-[10px] py-[5px] text-[10px] uppercase text-[#1d6b2c]">Paid</span>
+            {formatKES(booked.fee.amount)} · M-Pesa receipt <span className="font-mono">{paid.fee.mpesa?.receiptNumber}</span>
+          </p>
         )}
         <button type="button" onClick={onClose} className="btn mt-8 w-full bg-ink text-white"><RollText text="Done" /></button>
       </Modal>
@@ -157,11 +187,11 @@ export default function ViewingModal({ open, onClose, property, draft, onUnautho
         />
 
         {avail?.viewingFee > 0 && (
-          <p className="text-[13px] text-[#6b6a67]">A viewing fee of <strong className="text-ink">{formatKES(avail.viewingFee)}</strong> applies, payable with M-Pesa.</p>
+          <p className="text-[13px] text-[#6b6a67]">Step 1 of 2. A viewing fee of <strong className="text-ink">{formatKES(avail.viewingFee)}</strong> is paid with M-Pesa in the next step, before your request goes to the agent.</p>
         )}
 
         <button type="submit" disabled={busy} className="btn h-[52px] w-full bg-ink text-white">
-          {busy ? <><Spinner size={14} /> Sending request…</> : <RollText text={slot ? `Request ${slot.split('-')[0]} viewing` : 'Request viewing'} />}
+          {busy ? <><Spinner size={14} /> Sending request…</> : <RollText text={avail?.viewingFee > 0 ? 'Continue to payment' : slot ? `Request ${slot.split('-')[0]} viewing` : 'Request viewing'} />}
         </button>
         <FormMessage>{formError}</FormMessage>
       </form>

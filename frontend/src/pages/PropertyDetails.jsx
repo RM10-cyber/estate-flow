@@ -248,7 +248,7 @@ export default function PropertyDetails() {
         property={p}
         draft={draft}
         onUnauthorized={onUnauthorized('viewing')}
-        onBooked={(r) => toast.success(r.message || 'Viewing requested')}
+        onBooked={(r) => { if (!(r.data?.fee?.amount > 0)) toast.success(r.message || 'Viewing requested'); }}
       />
       <PurchaseModal
         open={modal === 'purchase'}

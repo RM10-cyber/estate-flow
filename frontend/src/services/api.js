@@ -46,6 +46,8 @@ export const viewingApi = {
   list: (params) => api.get('/viewings', { params }),
   setStatus: (id, status, note) => api.put(`/viewings/${id}/status`, { status, ...(note ? { note } : {}) }),
   cancel: (id, reason) => api.put(`/viewings/${id}/cancel`, reason ? { reason } : {}),
+  get: (id) => api.get(`/viewings/${id}`),
+  pay: (id, phone) => api.post(`/viewings/${id}/pay`, { phone }),
 };
 
 export const inquiryApi = {
