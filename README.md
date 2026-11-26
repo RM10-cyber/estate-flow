@@ -17,6 +17,7 @@ cd backend
 npm install
 cp .env.example .env      # then fill in MONGO_URI, JWT_SECRET and email settings
 npm run seed              # WARNING: replaces users/properties/inquiries/viewings in that database
+npm run seed:demo         # or: keep existing data, add the demo accounts/listings only if missing
 npm run dev               # http://localhost:5000/api
 ```
 
@@ -44,7 +45,7 @@ From the repo root, `npm run dev`, `npm run seed` and `npm test` run the same ba
 
 Emails never crash a request: if sending fails, it is logged and the request continues.
 
-### Demo logins (after `npm run seed`)
+### Demo logins (after `npm run seed` or `npm run seed:demo`)
 
 Password for all: `Password123!`
 

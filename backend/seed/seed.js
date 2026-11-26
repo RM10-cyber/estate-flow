@@ -1,7 +1,8 @@
 /*
- * Seeds demo data. WARNING: wipes users, properties, inquiries, viewings and payments
- * in the database from MONGO_URI (or MONGO_DB_NAME if set).
- *   npm run seed            (from backend/)
+ * Seeds demo data in the database from MONGO_URI (or MONGO_DB_NAME if set).
+ *   npm run seed            WARNING: wipes users, properties, inquiries and viewings first
+ *   npm run seed:demo       keeps existing data; adds the demo accounts, listings, viewings
+ *                           and inquiries only if admin@estateflow.com does not exist yet
  * Demo logins (password Password123!): admin@estateflow.com, agent@estateflow.com,
  * agent2@estateflow.com, user@estateflow.com, user2@estateflow.com
  */
@@ -53,12 +54,23 @@ function dayFromToday(offset) {
   return d.toISOString().slice(0, 10);
 }
 
-async function seed({ quiet = false } = {}) {
+async function seed({ quiet = false, keep = false } = {}) {
   const log = (...a) => { if (!quiet) console.log(...a); };
 
-  await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.deleteMany({})));
-  await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.syncIndexes()));
-  log('Cleared users, properties, inquiries, viewings, payments');
+  if (keep) {
+    // non-destructive: leave existing data alone, never drop indexes
+    const taken = await User.find({ email: { $in: USERS.map((u) => u.email) } }).select('email');
+    if (taken.length) {
+      log(`Demo data already present (${taken.map((u) => u.email).join(', ')}). Nothing to do.`);
+      return null;
+    }
+    await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.createIndexes()));
+    log('Keeping existing data; adding demo data');
+  } else {
+    await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.deleteMany({})));
+    await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.syncIndexes()));
+    log('Cleared users, properties, inquiries, viewings');
+  }
 
   const users = {};
   for (const u of USERS) {
@@ -126,7 +138,7 @@ if (require.main === module) {
   connectDB()
     .then(async () => {
       console.log(`Seeding database "${mongoose.connection.name}" ...`);
-      await seed();
+      await seed({ keep: process.argv.includes('--keep') });
       console.log('\nDone. Demo logins (password: Password123!):');
       USERS.forEach((u) => console.log(`  ${u.role.padEnd(6)} ${u.email}`));
     })
