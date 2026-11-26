@@ -5,6 +5,8 @@ import Home from './pages/Home';
 import Properties from './pages/Properties';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 // Scroll to top on page change (but not when only the query string changes, e.g. filters).
 function ScrollToTop() {
@@ -24,6 +26,8 @@ export default function App() {
         <Route path="/properties" element={<Properties />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
