@@ -1,59 +1,20 @@
-const express = require('express');
-const router = express.Router();
-const Inquiry = require('../models/Inquiry');
+const router = require('express').Router();
+const ctrl = require('../controllers/inquiryController');
+const v = require('../middleware/validators/inquiry');
+const { protect, optionalAuth, authorize } = require('../middleware/auth');
+const ApiError = require('../utils/ApiError');
 
-// @route   GET /api/inquiries
-// @desc    Get all inquiries for Staff & Admin
-router.get('/', async (req, res) => {
-  try {
-    const inquiries = await Inquiry.find()
-      .populate('property', 'title location price')
-      .populate('user', 'name email')
-      .sort({ createdAt: -1 });
-    res.json(inquiries);
-  } catch (err) {
-    res.status(500).json({ message: 'Server error fetching inquiries', error: err.message });
-  }
-});
+// Guests making an offer get 401 before validation, so the client can redirect to login.
+const requireLoginForPurchase = (req, res, next) => (req.body?.type === 'purchase' && !req.user
+  ? next(ApiError.unauthorized('Log in or create an account to make an offer'))
+  : next());
 
-// @route   POST /api/inquiries
-// @desc    Submit a new property inquiry from Customer
-router.post('/', async (req, res) => {
-  try {
-    const { property, user, message } = req.body;
+// Public for type=general (Contact page); type=purchase requires login.
+router.post('/', optionalAuth, requireLoginForPurchase, v.create, ctrl.createInquiry);
 
-    if (!property || !message) {
-      return res.status(400).json({ message: 'Property ID and message are required.' });
-    }
-
-    const newInquiry = new Inquiry({
-      property,
-      user: user || undefined,
-      message,
-    });
-
-    const savedInquiry = await newInquiry.save();
-    res.status(201).json(savedInquiry);
-  } catch (err) {
-    console.error('Inquiry Submission Error:', err);
-    res.status(500).json({ message: 'Error submitting inquiry', error: err.message });
-  }
-});
-
-// @route   PUT /api/inquiries/:id/status
-// @desc    Update inquiry status
-router.put('/:id/status', async (req, res) => {
-  try {
-    const { status } = req.body;
-    const inquiry = await Inquiry.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true }
-    );
-    res.json(inquiry);
-  } catch (err) {
-    res.status(500).json({ message: 'Server error updating status', error: err.message });
-  }
-});
+router.get('/', protect, v.list, ctrl.listInquiries);
+router.get('/:id', protect, v.byId, ctrl.getInquiry);
+router.put('/:id/status', protect, authorize('agent', 'admin'), v.updateStatus, ctrl.updateInquiryStatus);
+router.delete('/:id', protect, v.byId, ctrl.deleteInquiry);
 
 module.exports = router;
