@@ -9,6 +9,7 @@ const { protect, authorize } = require('../middleware/auth');
 router.use(protect, authorize('admin'));
 
 router.get('/stats', ctrl.getStats);
+router.post('/jobs/reminders', ctrl.runReminders);
 router.get('/users', [
   query('role').optional().isIn(User.ROLES),
   query('q').optional().isString().trim().isLength({ max: 100 }),

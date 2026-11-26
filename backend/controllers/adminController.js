@@ -94,6 +94,13 @@ exports.getStats = asyncHandler(async (req, res) => {
   });
 });
 
+// POST /api/admin/jobs/reminders - run the reminder job now (handy for demos)
+exports.runReminders = asyncHandler(async (req, res) => {
+  const { sendViewingReminders } = require('../jobs/reminders');
+  const result = await sendViewingReminders();
+  res.json({ success: true, data: result, message: `${result.sent} reminder(s) sent` });
+});
+
 // GET /api/admin/users?q=&role=&page=&limit=
 exports.listUsers = asyncHandler(async (req, res) => {
   const page = Number(req.query.page) || 1;
