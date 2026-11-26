@@ -1,3 +1,4 @@
+import { DASHBOARD_PATH } from '../auth/ProtectedRoute';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import MenuPanel from './MenuPanel';
@@ -25,6 +26,7 @@ function AccountMenu({ open, onClose }) {
       <div className="mt-1 truncate text-[13px] text-[#8a8986]">{user.email}</div>
       <span className="mt-3 inline-block rounded-pill border border-mute-light px-3 py-1 text-[10px] uppercase">{user.role}</span>
       <div className="mt-5 flex flex-col gap-2 text-[16px]">
+        <Link to={DASHBOARD_PATH[user.role] || '/dashboard'} onClick={onClose} tabIndex={open ? 0 : -1} className="hover:opacity-50">{user.role === 'user' ? 'My dashboard' : user.role === 'agent' ? 'Agent dashboard' : 'Admin dashboard'}</Link>
         <Link to="/properties" onClick={onClose} tabIndex={open ? 0 : -1} className="hover:opacity-50">Browse properties</Link>
         <span className="text-[13px] text-[#8a8986]">{user.favorites?.length || 0} saved {user.favorites?.length === 1 ? 'property' : 'properties'}</span>
       </div>
@@ -60,7 +62,7 @@ export default function SiteNav() {
 
   const here = location.pathname + location.search;
   const onAuthPage = ['/login', '/register'].includes(location.pathname);
-  const guestLinks = user ? [] : [
+  const guestLinks = user ? [{ to: DASHBOARD_PATH[user.role] || '/dashboard', label: 'Dashboard' }] : [
     { to: loginUrl({ redirect: onAuthPage ? undefined : here }), label: 'Log in' },
     { to: loginUrl({ redirect: onAuthPage ? undefined : here }, '/register'), label: 'Create account' },
   ];
