@@ -20,10 +20,13 @@ const viewingSchema = new mongoose.Schema(
     fee: {
       amount: { type: Number, default: 0, min: 0 },
       paymentStatus: { type: String, enum: ['none', 'pending', 'paid', 'failed'], default: 'none' },
+      paidAt: Date,
       mpesa: {
         phone: String,
         checkoutRequestId: String,
         receiptNumber: String,
+        resultDesc: String,
+        requestedAt: Date, // when the last STK push was sent
       },
     },
   },

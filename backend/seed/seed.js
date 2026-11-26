@@ -10,7 +10,6 @@ const User = require('../models/User');
 const Property = require('../models/Property');
 const Inquiry = require('../models/Inquiry');
 const Viewing = require('../models/Viewing');
-const Payment = require('../models/Payment');
 const { dateOnly, slotStart } = require('../utils/slots');
 
 const PASSWORD = 'Password123!';
@@ -57,7 +56,7 @@ function dayFromToday(offset) {
 async function seed({ quiet = false } = {}) {
   const log = (...a) => { if (!quiet) console.log(...a); };
 
-  await Promise.all([User, Property, Inquiry, Viewing, Payment].map((M) => M.deleteMany({})));
+  await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.deleteMany({})));
   await Promise.all([User, Property, Inquiry, Viewing].map((M) => M.syncIndexes()));
   log('Cleared users, properties, inquiries, viewings, payments');
 

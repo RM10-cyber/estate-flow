@@ -10,5 +10,6 @@ router.get('/', v.list, ctrl.listViewings);
 router.get('/:id', v.byId, ctrl.getViewing);
 router.put('/:id/status', authorize('agent', 'admin'), v.updateStatus, ctrl.updateViewingStatus);
 router.put('/:id/cancel', v.cancel, ctrl.cancelViewing);
+router.post('/:id/pay', v.pay, ctrl.payViewingFee);
 
 module.exports = router;

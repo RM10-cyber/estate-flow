@@ -6,6 +6,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { allSlots, dateOnly, slotStart, isClosedDay, isValidDateString, checkBookable } = require('../utils/slots');
 const { sendInBackground } = require('../utils/sendEmail');
 const templates = require('../utils/emailTemplates');
+const mpesa = require('../utils/mpesa');
 
 const PEOPLE = 'name email phone';
 const PROPERTY_FIELDS = 'title city address price images type status';
@@ -22,6 +23,24 @@ function canSee(viewing, user) {
   return sameId(viewing.user._id || viewing.user, user._id) || sameId(viewing.agent?._id || viewing.agent, user._id);
 }
 
+const unpaid = (v) => v.fee?.amount > 0 && v.fee.paymentStatus !== 'paid';
+
+/* A viewing with an unpaid fee holds its slot for MPESA_PAY_WINDOW_MINUTES; after that it is
+   cancelled so the slot is free again. Runs lazily before slots are read or booked. */
+async function releaseUnpaid(filter = {}) {
+  const cutoff = new Date(Date.now() - config.mpesa.payWindowMinutes * 60 * 1000);
+  const inFlight = new Date(Date.now() - 2 * 60 * 1000); // never release while an STK prompt may still be answered
+  const res = await Viewing.updateMany(
+    {
+      ...filter, status: 'requested', 'fee.amount': { $gt: 0 }, 'fee.paymentStatus': { $in: ['pending', 'failed'] }, createdAt: { $lt: cutoff },
+      $or: [{ 'fee.mpesa.requestedAt': { $exists: false } }, { 'fee.mpesa.requestedAt': { $lt: inFlight } }],
+    },
+    { $set: { status: 'cancelled', active: false, statusNote: 'Cancelled automatically: the viewing fee was not paid in time.' } }
+  );
+  return res.modifiedCount || 0;
+}
+exports.releaseUnpaid = releaseUnpaid;
+
 // GET /api/properties/:id/availability?date=YYYY-MM-DD  (public)
 exports.getAvailability = asyncHandler(async (req, res) => {
   const { date } = req.query;
@@ -30,6 +49,7 @@ exports.getAvailability = asyncHandler(async (req, res) => {
   if (!property) throw ApiError.notFound('Property not found');
 
   const closed = isClosedDay(date);
+  if (!closed) await releaseUnpaid({ property: property._id, date: dateOnly(date) });
   const booked = closed ? [] : await Viewing.find({ property: property._id, date: dateOnly(date), active: true }).distinct('timeSlot');
   const now = new Date();
   const slots = allSlots().map((timeSlot) => {
@@ -58,6 +78,7 @@ exports.createViewing = asyncHandler(async (req, res) => {
   const problem = checkBookable(date, timeSlot);
   if (problem) throw ApiError.badRequest(problem, [{ field: /slot/i.test(problem) ? 'timeSlot' : 'date', message: problem }]);
 
+  await releaseUnpaid({ property: property._id, date: dateOnly(date), timeSlot });
   const taken = await Viewing.exists({ property: property._id, date: dateOnly(date), timeSlot, active: true });
   if (taken) throw ApiError.conflict('This time slot is already booked. Please choose another one.');
 
@@ -82,10 +103,13 @@ exports.createViewing = asyncHandler(async (req, res) => {
   const user = req.user;
   const agent = property.agent;
   sendInBackground({ to: user.email, ...templates.viewingRequestedUser(viewing, property, user, agent) });
-  const agentMail = templates.viewingRequestedAgent(viewing, property, user, agent);
-  if (agent?.email) sendInBackground({ to: agent.email, ...agentMail });
-  if (config.email.adminEmail && config.email.adminEmail !== agent?.email) {
-    sendInBackground({ to: config.email.adminEmail, ...agentMail, subject: `[Admin copy] ${agentMail.subject}` });
+  // With a fee, the agent is alerted only once the payment callback arrives (utils/mpesa.js).
+  if (fee <= 0) {
+    const agentMail = templates.viewingRequestedAgent(viewing, property, user, agent);
+    if (agent?.email) sendInBackground({ to: agent.email, ...agentMail });
+    if (config.email.adminEmail && config.email.adminEmail !== agent?.email) {
+      sendInBackground({ to: config.email.adminEmail, ...agentMail, subject: `[Admin copy] ${agentMail.subject}` });
+    }
   }
 
   await populateViewing(Viewing.findById(viewing._id)).then((v) => { viewing = v; });
@@ -149,6 +173,7 @@ exports.updateViewingStatus = asyncHandler(async (req, res) => {
   }
   const now = new Date();
   if (status === 'confirmed' && viewing.startsAt <= now) throw ApiError.badRequest('This viewing time has already passed');
+  if (status === 'confirmed' && unpaid(viewing)) throw ApiError.badRequest('The viewing fee has not been paid yet');
   if (status === 'completed' && viewing.startsAt > now) throw ApiError.badRequest('A viewing can only be completed after it has started');
 
   viewing.status = status;
@@ -156,6 +181,62 @@ exports.updateViewingStatus = asyncHandler(async (req, res) => {
   await viewing.save();
   const populated = await notifyStatus(viewing);
   res.json({ success: true, data: populated, message: `Viewing ${status}` });
+});
+
+// POST /api/viewings/:id/pay  (the user who booked it) - M-Pesa STK push for the viewing fee
+exports.payViewingFee = asyncHandler(async (req, res) => {
+  const viewing = await Viewing.findById(req.params.id).populate('property', 'title');
+  if (!viewing) throw ApiError.notFound('Viewing not found');
+  if (!sameId(viewing.user, req.user._id)) throw ApiError.forbidden('You can only pay for your own viewings');
+  if (!(viewing.fee?.amount > 0)) throw ApiError.badRequest('This viewing has no fee to pay');
+  if (viewing.fee.paymentStatus === 'paid') throw ApiError.badRequest('The viewing fee is already paid');
+
+  await releaseUnpaid({ _id: viewing._id });
+  const fresh = await Viewing.findById(viewing._id).select('status startsAt fee');
+  if (fresh.status !== 'requested') {
+    throw ApiError.badRequest(fresh.status === 'cancelled' ? 'This booking expired because the fee was not paid in time. Please book again.' : `A ${fresh.status} viewing cannot be paid`);
+  }
+  if (fresh.startsAt <= new Date()) throw ApiError.badRequest('This viewing time has already passed');
+
+  // one STK prompt at a time: a pending push younger than 60 s must finish first
+  const last = fresh.fee.mpesa?.requestedAt;
+  if (fresh.fee.paymentStatus === 'pending' && fresh.fee.mpesa?.checkoutRequestId && last && Date.now() - last.getTime() < 60 * 1000) {
+    throw ApiError.conflict('A payment request was just sent to your phone. Please complete it or wait a minute before trying again.');
+  }
+
+  const phone = mpesa.normalizePhone(req.body.phone);
+  if (!phone) throw ApiError.badRequest('Enter a valid Safaricom number, e.g. 0712 345 678', [{ field: 'phone', message: 'Enter a valid Safaricom number, e.g. 0712 345 678' }]);
+
+  let push;
+  try {
+    push = await mpesa.stkPush({
+      phone,
+      amount: fresh.fee.amount,
+      accountReference: `EF${viewing._id.toString().slice(-8)}`,
+      description: 'Viewing fee',
+    });
+  } catch (err) {
+    console.error('[mpesa] STK push failed:', err.response?.data || err.message);
+    throw new ApiError(502, 'M-Pesa could not send the payment request right now. Please try again in a moment.');
+  }
+
+  await Viewing.updateOne({ _id: viewing._id }, {
+    $set: {
+      'fee.paymentStatus': 'pending',
+      'fee.mpesa.phone': phone,
+      'fee.mpesa.checkoutRequestId': push.checkoutRequestId,
+      'fee.mpesa.requestedAt': new Date(),
+      'fee.mpesa.resultDesc': '',
+    },
+  });
+
+  res.json({
+    success: true,
+    data: { viewingId: viewing._id, checkoutRequestId: push.checkoutRequestId, phone, amount: fresh.fee.amount, mock: push.mock, paymentStatus: 'pending' },
+    message: push.mock
+      ? 'Payment request sent (demo mode). It will be confirmed in a few seconds.'
+      : 'Check your phone and enter your M-Pesa PIN to pay.',
+  });
 });
 
 // PUT /api/viewings/:id/cancel  (the user who booked it, or admin)

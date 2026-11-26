@@ -48,5 +48,21 @@ module.exports = {
     // comma separated weekday numbers with no viewings (0 = Sunday)
     closedWeekdays: (process.env.VIEWING_CLOSED_WEEKDAYS ?? '0').split(',').filter((s) => s !== '').map(Number),
   },
+  // M-Pesa Daraja (STK push) for the optional viewing fee. Mock mode is the default so the
+  // demo works offline: the pay endpoint simulates the Safaricom callback after mockDelayMs.
+  mpesa: {
+    mock: bool(process.env.MPESA_MOCK, true),
+    mockDelayMs: int(process.env.MPESA_MOCK_DELAY_MS, 3000),
+    env: process.env.MPESA_ENV || 'sandbox',
+    consumerKey: process.env.MPESA_CONSUMER_KEY || '',
+    consumerSecret: process.env.MPESA_CONSUMER_SECRET || '',
+    shortcode: process.env.MPESA_SHORTCODE || '174379',
+    passkey: process.env.MPESA_PASSKEY || '',
+    callbackUrl: process.env.MPESA_CALLBACK_URL || '',
+    // optional shared secret appended to the callback URL (?token=...) and checked on arrival
+    callbackToken: process.env.MPESA_CALLBACK_TOKEN || '',
+    // unpaid viewings release their slot after this many minutes
+    payWindowMinutes: int(process.env.MPESA_PAY_WINDOW_MINUTES, 30),
+  },
   cronEnabled: bool(process.env.ENABLE_CRON, env !== 'test'),
 };

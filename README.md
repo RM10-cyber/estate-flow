@@ -35,10 +35,12 @@ From the repo root, `npm run dev`, `npm run seed` and `npm test` run the same ba
 | `EMAIL_USER`, `EMAIL_PASS` | Gmail fallback (App Password) when `SMTP_HOST` is empty |
 | `EMAIL_FROM`, `ADMIN_EMAIL` | Sender address; where admin copies/contact messages go |
 | `EMAIL_TRANSPORT` | `log` prints emails instead of sending (`memory` is used by tests) |
-| `VIEWING_FEE` | Viewing fee in KES (`0` = free viewings) |
+| `VIEWING_FEE` | Viewing fee in KES paid with M-Pesa (`0` = free viewings, `500` for the demo) |
 | `VIEWING_START_HOUR`, `VIEWING_END_HOUR`, `VIEWING_SLOT_MINUTES`, `VIEWING_TZ_OFFSET` | Viewing slots (default 09:00-17:00, 60 min, +03:00) |
 | `ENABLE_CRON` | Hourly viewing-reminder job (on by default, off in tests) |
-| `MPESA_*` | Daraja sandbox credentials |
+| `MPESA_MOCK` | `true` (default): simulated STK push, the payment is confirmed after 3 s (`MPESA_MOCK_DELAY_MS`) |
+| `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_URL` | Daraja sandbox credentials and public callback URL (real mode only) |
+| `MPESA_CALLBACK_TOKEN`, `MPESA_PAY_WINDOW_MINUTES` | Optional callback secret (`?token=`); minutes an unpaid booking holds its slot (30) |
 
 Emails never crash a request: if sending fails, it is logged and the request continues.
 
@@ -70,6 +72,8 @@ Responses are `{ success, data | message, errors?, pagination? }`. Auth uses an 
 | `GET /viewings`, `GET /viewings/:id` | logged in | user: own, agent: theirs, admin: all |
 | `PUT /viewings/:id/status` | assigned agent, admin | `confirmed`, `declined`, `completed` |
 | `PUT /viewings/:id/cancel` | booking user, admin | |
+| `POST /viewings/:id/pay` | booking user | `phone` (07XX/01XX/254...); sends the M-Pesa STK push for the viewing fee |
+| `POST /mpesa/callback` | Safaricom | marks the viewing paid/failed; unknown or duplicate callbacks are ignored |
 | `POST /inquiries` | public (`type=general`), logged in (`type=purchase`) | purchase: `property, message, offerAmount?` |
 | `GET /inquiries`, `GET /inquiries/:id` | logged in | scoped by role |
 | `PUT /inquiries/:id/status` | listing agent, admin | `new`, `contacted`, `closed` |
@@ -81,6 +85,15 @@ Responses are `{ success, data | message, errors?, pagination? }`. Auth uses an 
 | `POST /admin/jobs/reminders` | admin | run the 24h viewing reminder job now |
 | `GET /reports/:entity?format=csv\|pdf&from&to&status&type` | admin | entity: `properties`, `inquiries`, `viewings` |
 
+## Viewing fee with M-Pesa
+
+When `VIEWING_FEE` is above 0, "Book a viewing" has two steps: choose a slot, then **Pay viewing fee with M-Pesa**. The viewing is created as `requested` with the fee `pending` and holds the slot for 30 minutes. The STK push goes to the user's phone, and the Daraja callback marks it `paid` with the M-Pesa receipt. Only then is the agent emailed (with an admin copy), and only a paid viewing can be confirmed. Users who choose "Pay later" get a **Pay fee** button in *My viewings*. Unpaid bookings are released automatically after the pay window.
+
+- **Mock mode (default, `MPESA_MOCK=true`)**: no network. The pay endpoint returns a fake `CheckoutRequestID` and, 3 s later, feeds a Safaricom-shaped callback into the same handler, so the demo cannot fail. A phone number ending in `000` (e.g. `0712 345 000`) simulates the customer cancelling the prompt.
+- **Real sandbox**: set `MPESA_MOCK=false`, the Daraja keys and passkey, run `ngrok http 5000`, and set `MPESA_CALLBACK_URL=https://<id>.ngrok-free.app/api/mpesa/callback`. Use the sandbox test number from the Daraja portal.
+
+Code: `backend/utils/mpesa.js` (OAuth token, STK push, callback parsing, mock), `POST /api/viewings/:id/pay`, `routes/mpesa.js`; frontend `components/payment/MpesaPay.jsx`.
+
 ## Tests
 
 ```bash
@@ -88,7 +101,7 @@ cd backend
 npm test
 ```
 
-The script (`backend/tests/run-tests.js`) starts the real app in-process against a **separate** database (`estate-flow-test`, override with `TEST_DB_NAME`), seeds it, and runs about 130 checks over every endpoint: auth and reset flows, 401/403 role checks, validation errors, search and filters, double-booked and past slots, the reminder job, CSV/PDF reports and an email failure that must not crash a request. Emails are captured in memory, not sent. It refuses to run against the database named in `MONGO_URI`. Set `REPORT_OUT_DIR` to keep the generated sample reports.
+The script (`backend/tests/run-tests.js`) starts the real app in-process against a **separate** database (`estate-flow-test`, override with `TEST_DB_NAME`), seeds it, and runs about 145 checks over every endpoint: auth and reset flows, 401/403 role checks, validation errors, search and filters, double-booked and past slots, the reminder job, CSV/PDF reports, the M-Pesa fee flow (mock STK push, callback, duplicate/unknown callbacks, cancelled prompt, slot release) and an email failure that must not crash a request. Emails are captured in memory, not sent. It refuses to run against the database named in `MONGO_URI`. Set `REPORT_OUT_DIR` to keep the generated sample reports.
 
 ## Checklist
 
@@ -103,5 +116,5 @@ The script (`backend/tests/run-tests.js`) starts the real app in-process against
 - [x] Email on registration + password reset (+ inquiry alert)
 - [ ] Client AND server validation (server done)
 - [ ] Mobile responsive, clean UI
-- [ ] M-Pesa (bonus)
+- [x] M-Pesa (bonus): viewing fee via STK push, mock mode by default
 - [ ] README with screenshots; frontend `.env.example`

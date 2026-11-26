@@ -2,6 +2,7 @@ const { body, query } = require('express-validator');
 const validate = require('../validate');
 const Viewing = require('../../models/Viewing');
 const { mongoId } = require('./common');
+const { normalizePhone } = require('../../utils/mpesa');
 
 module.exports = {
   availability: [
@@ -28,6 +29,12 @@ module.exports = {
     validate,
   ],
   byId: [mongoId('id', 'viewing'), validate],
+  pay: [
+    mongoId('id', 'viewing'),
+    body('phone').exists({ values: 'falsy' }).withMessage('M-Pesa phone number is required')
+      .bail().isString().trim().custom((v) => Boolean(normalizePhone(v))).withMessage('Enter a valid Safaricom number, e.g. 0712 345 678'),
+    validate,
+  ],
   updateStatus: [
     mongoId('id', 'viewing'),
     body('status').isIn(['confirmed', 'declined', 'completed']).withMessage('Status must be confirmed, declined or completed'),

@@ -71,13 +71,19 @@ module.exports = {
     };
   },
 
-  viewingRequestedUser: (v, p, user, agent) => ({
-    subject: `Viewing requested: ${p.title}`,
-    text: `Hi ${user.name}, your viewing request for ${p.title} on ${viewingDate(v)} at ${v.timeSlot} was sent to the agent. We'll email you once it's confirmed.`,
-    html: layout('Viewing request received',
-      `<p>Hi ${esc(user.name)}, your request has been sent to the agent. You'll get an email as soon as it is confirmed.</p>${detailsTable(viewingRows(v, p, agent))}`,
-      { label: 'View my viewings', url: `${clientUrl()}/dashboard` }),
-  }),
+  viewingRequestedUser: (v, p, user, agent) => {
+    const unpaid = v.fee?.amount > 0 && v.fee.paymentStatus !== 'paid';
+    const lead = unpaid
+      ? `Your slot is held. Pay the viewing fee of ${money(v.fee.amount)} with M-Pesa to send the request to the agent.`
+      : "Your request has been sent to the agent. You'll get an email as soon as it is confirmed.";
+    return {
+      subject: `Viewing requested: ${p.title}`,
+      text: `Hi ${user.name}, your viewing request for ${p.title} on ${viewingDate(v)} at ${v.timeSlot} was received. ${lead}`,
+      html: layout('Viewing request received',
+        `<p>Hi ${esc(user.name)}, ${esc(lead.charAt(0).toLowerCase() + lead.slice(1))}</p>${detailsTable(viewingRows(v, p, agent))}`,
+        { label: unpaid ? 'Pay the viewing fee' : 'View my viewings', url: `${clientUrl()}/dashboard` }),
+    };
+  },
 
   viewingRequestedAgent: (v, p, user, agent) => ({
     subject: `New viewing request: ${p.title}`,
