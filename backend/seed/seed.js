@@ -23,8 +23,10 @@ const USERS = [
   { key: 'user2', name: 'Faith Achieng', email: 'user2@estateflow.com', role: 'user', phone: '+254 744 500 005' },
 ];
 
-// Images are served by the frontend from frontend/public/images/properties/
-const img = (slug) => [`/images/properties/${slug}-1.jpg`, `/images/properties/${slug}-2.jpg`, `/images/properties/${slug}-3.jpg`];
+// Images are served by the frontend from frontend/public/images/properties/property-01..16.jpg;
+// listing i gets 3 consecutive photos from that pool.
+const PHOTO_COUNT = 16;
+const img = (i) => [0, 1, 2].map((k) => `/images/properties/property-${String(((i * 3 + k) % PHOTO_COUNT) + 1).padStart(2, '0')}.jpg`);
 
 const PROPERTIES = [
   { agent: 'agent', slug: 'kilimani-apartment', title: 'Modern 3-Bedroom Apartment in Kilimani', type: 'apartment', status: 'for-sale', city: 'Nairobi', address: 'Argwings Kodhek Road, Kilimani', price: 18500000, bedrooms: 3, bathrooms: 2, area: 145, featured: true, amenities: ['Swimming pool', 'Gym', 'Backup generator', 'Lift', '24h security', 'Parking'], description: 'A bright, open-plan apartment on the 7th floor with a wraparound balcony and views over the city. Master en-suite, fitted kitchen with granite tops and a dedicated laundry area. Walking distance to Yaya Centre.' },
@@ -66,9 +68,9 @@ async function seed({ quiet = false } = {}) {
   log(`Created ${USERS.length} users`);
 
   const props = {};
-  for (const p of PROPERTIES) {
+  for (const [i, p] of PROPERTIES.entries()) {
     const { agent, slug, ...data } = p;
-    props[slug] = await Property.create({ ...data, images: img(slug), agent: users[agent]._id });
+    props[slug] = await Property.create({ ...data, images: img(i), agent: users[agent]._id });
   }
   log(`Created ${PROPERTIES.length} properties`);
 

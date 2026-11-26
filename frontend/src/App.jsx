@@ -1,0 +1,23 @@
+import { useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import NotFound from './pages/NotFound';
+
+// Scroll to top on page change (but not when only the query string changes, e.g. filters).
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+/* Guests can open every route below. Only actions (viewing, purchase, favourite) require login,
+   handled on the property page; protected dashboards will use <ProtectedRoute>. */
+export default function App() {
+  return (
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
+  );
+}
