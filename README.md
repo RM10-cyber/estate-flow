@@ -1,59 +1,175 @@
 # EstateFlow
 
-A MERN real estate platform. Guests browse and search properties; registered users book viewings, make offers and save favourites; agents manage their listings and viewings; admins see analytics, manage users and download reports.
+A MERN real estate platform for Kenya. Visitors browse and search properties without an account; registered users book viewings (with an optional M-Pesa viewing fee), make offers and save favourites; agents manage their own listings and viewing requests; admins see analytics, manage users and download CSV/PDF reports.
+
+![Home](docs/screenshots/01-home-hero.png)
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Setup](#setup)
+- [Environment variables](#environment-variables)
+- [Demo logins](#demo-logins)
+- [Demo guide: emails and M-Pesa](#demo-guide-emails-and-m-pesa)
+- [API](#api-prefix-api)
+- [Tests](#tests)
+- [Screenshots](#screenshots)
+- [Checklist](#checklist)
+
+## Features
+
+**Guests (no account)**
+- Animated home page (intro hero, creativity wheel, photo story) with a quick search and featured homes
+- Properties list with keyword search, filters (city, type, status, bedrooms, price range), sorting and pagination; filters live in the URL so results can be shared
+- Property details: photo gallery, facts, amenities, agent card and free viewing slots
+- About, Contact (public form, saved as a general inquiry and emailed to the admin) and a 404 page
+- Clicking **Book a viewing**, **Make an offer** or the **heart** sends the guest to `/login?redirect=/properties/<id>&action=viewing|purchase|favorite`. After logging in or registering they return to the same property and the right form opens with their choices kept.
+
+**Users** (role `user`, every new registration)
+- Book a viewing: date picker, only free slots in working hours, no past dates, one booking per slot
+- Optional viewing fee paid with M-Pesa STK push (mock mode by default)
+- "I'm interested in buying" with an optional offer amount
+- Favourites
+- Dashboard: viewings with status, payment receipt and cancel; purchase interests; favourites; profile and password
+
+**Agents** (promoted by an admin)
+- Create, edit and delete their own listings (photos, amenities, featured flag)
+- Confirm, decline or complete viewing requests for their listings (a viewing with a fee can only be confirmed once paid)
+- See and update purchase interests on their listings
+
+**Admins**
+- Analytics: totals, offers value, viewing-fee revenue and Recharts charts (viewings per month, by status, listings by city and type)
+- Users table with search, role change and delete
+- All listings, all viewings, all inquiries
+- CSV and PDF reports for properties, viewings and inquiries with date and status filters
+
+**Across the app**
+- JWT in an httpOnly cookie, bcrypt (cost 12), role checks on the server (`protect`, `authorize`) and in the client (`ProtectedRoute`)
+- helmet, CORS limited to the client origin, rate limiting on auth routes, input sanitising, express-validator on every write route
+- Client and server validation with field-level errors, toasts, loading, empty and error states
+- Emails (welcome, password reset, viewing requested / confirmed / declined / cancelled, 24 h reminder by `node-cron`, offer alerts, payment received). An email failure is logged and never breaks the request.
+- Responsive from 390 px phones to 1440 px desktops
+
+## Tech stack
+
+| Part | Technologies |
+|---|---|
+| Frontend | React 18, Vite, React Router, Context API (AuthContext, ToastContext), axios, Tailwind CSS, Recharts, GSAP (home animations), @fontsource Inter / Inter Tight / Newsreader |
+| Backend | Node.js, Express, Mongoose, bcryptjs, jsonwebtoken, express-validator, helmet, cors, express-rate-limit, cookie-parser, morgan, nodemailer, node-cron, pdfkit, json2csv, axios (Daraja) |
+| Database | MongoDB Atlas |
+
+## Project structure
 
 ```
 estate-flow/
-  backend/   Express + MongoDB API  (config, models, controllers, routes, middleware, utils, jobs, seed, tests)
-  frontend/  React client
+  backend/
+    config/        env config, database connection
+    models/        User, Property, Viewing, Inquiry
+    controllers/   request handlers (routes -> controllers -> models)
+    routes/        express routers
+    middleware/    auth (protect/authorize), rate limits, sanitising, validation (validators/), errors
+    utils/         email + templates, M-Pesa, slots, tokens, asyncHandler, ApiError
+    jobs/          24 h viewing reminder (node-cron)
+    seed/          demo data
+    tests/         end-to-end API test suite
+    server.js, app.js
+  frontend/
+    public/images/ local property and page photos
+    src/
+      components/  layout (nav, footer), home (animated sections), property, dashboard, payment, auth, ui
+      pages/       Home, Properties, PropertyDetails, Login, Register, Forgot/Reset password, About, Contact, NotFound, dashboard/*
+      context/     AuthContext, ToastContext
+      services/api.js, utils/
+  docs/screenshots/
 ```
 
-## Backend setup
+The root `package.json` only holds convenience scripts (`npm run dev`, `npm run seed`, `npm test` run the backend scripts). All dependencies live in `backend/` and `frontend/`.
 
-Requirements: Node.js 20+, a MongoDB Atlas cluster (or local MongoDB).
+## Setup
+
+Requirements: Node.js 20+ and a MongoDB Atlas cluster (or local MongoDB).
+
+**1. Backend** (http://localhost:5000/api)
 
 ```bash
 cd backend
 npm install
-cp .env.example .env      # then fill in MONGO_URI, JWT_SECRET and email settings
-npm run seed              # WARNING: replaces users/properties/inquiries/viewings in that database
-npm run seed:demo         # or: keep existing data, add the demo accounts/listings only if missing
-npm run dev               # http://localhost:5000/api
+cp .env.example .env      # fill in MONGO_URI, JWT_SECRET and the email settings
+npm run seed              # WARNING: deletes users, properties, viewings and inquiries, then loads demo data
+# or
+npm run seed:demo         # keeps existing data and adds the demo accounts and listings if they are missing
+npm run dev
 ```
 
-From the repo root, `npm run dev`, `npm run seed` and `npm test` run the same backend scripts.
+**2. Frontend** (http://localhost:5173), in a second terminal
 
-### Environment variables (`backend/.env`)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+In development Vite proxies `/api` to `http://localhost:5000`, so the auth cookie is same-origin and `frontend/.env` can stay empty. Production build: `npm run build` (output in `frontend/dist`).
+
+## Environment variables
+
+Both folders have an `.env.example`. Real `.env` files are git-ignored and must never be committed.
+
+### `backend/.env`
 
 | Variable | Purpose |
 |---|---|
-| `PORT` | API port (default 5000) |
+| `PORT` | API port (default `5000`) |
+| `NODE_ENV` | `development` or `production` (production: secure cookies, `sameSite=none`) |
+| `CLIENT_URL` | Frontend origin(s) allowed by CORS, comma separated (default `http://localhost:5173`) |
 | `MONGO_URI` | MongoDB connection string |
 | `MONGO_DB_NAME` | Optional: overrides the database name in `MONGO_URI` |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | JWT signing secret and lifetime (default `1d`) |
-| `CLIENT_URL` | Frontend origin(s) allowed by CORS, comma separated (default `http://localhost:5173`) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Mailtrap/SMTP settings |
-| `EMAIL_USER`, `EMAIL_PASS` | Gmail fallback (App Password) when `SMTP_HOST` is empty |
-| `EMAIL_FROM`, `ADMIN_EMAIL` | Sender address; where admin copies/contact messages go |
-| `EMAIL_TRANSPORT` | `log` prints emails instead of sending (`memory` is used by tests) |
-| `VIEWING_FEE` | Viewing fee in KES paid with M-Pesa (`0` = free viewings, `500` for the demo) |
-| `VIEWING_START_HOUR`, `VIEWING_END_HOUR`, `VIEWING_SLOT_MINUTES`, `VIEWING_TZ_OFFSET` | Viewing slots (default 09:00-17:00, 60 min, +03:00) |
-| `ENABLE_CRON` | Hourly viewing-reminder job (on by default, off in tests) |
-| `MPESA_MOCK` | `true` (default): simulated STK push, the payment is confirmed after 3 s (`MPESA_MOCK_DELAY_MS`) |
-| `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_URL` | Daraja sandbox credentials and public callback URL (real mode only) |
-| `MPESA_CALLBACK_TOKEN`, `MPESA_PAY_WINDOW_MINUTES` | Optional callback secret (`?token=`); minutes an unpaid booking holds its slot (30) |
+| `COOKIE_SAMESITE`, `RATE_LIMIT_AUTH_MAX` | Optional cookie and auth rate-limit overrides |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | SMTP server; Mailtrap sandbox recommended (`sandbox.smtp.mailtrap.io`, port `2525`) |
+| `EMAIL_USER`, `EMAIL_PASS` | Gmail fallback when `SMTP_HOST` is empty (needs a Google App Password) |
+| `EMAIL_FROM`, `ADMIN_EMAIL` | Sender address; address for admin copies and contact messages |
+| `EMAIL_TRANSPORT` | `log` prints emails to the console instead of sending (tests use `memory`) |
+| `VIEWING_FEE` | Viewing fee in KES paid with M-Pesa; `0` = free viewings, no payment step |
+| `VIEWING_START_HOUR`, `VIEWING_END_HOUR`, `VIEWING_SLOT_MINUTES`, `VIEWING_TZ_OFFSET` | Viewing slots (default 09:00 to 17:00, 60 min, `+03:00`) |
+| `VIEWING_CLOSED_WEEKDAYS`, `VIEWING_MAX_DAYS_AHEAD` | Optional: closed weekdays (default Sunday) and how far ahead bookings are allowed |
+| `ENABLE_CRON` | Hourly 24 h reminder job (on by default) |
+| `MPESA_MOCK` | `true` (default): simulated STK push confirmed after 3 s. `false`: real Daraja sandbox |
+| `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY` | Daraja sandbox credentials (real mode) |
+| `MPESA_CALLBACK_URL` | Public callback URL, e.g. `https://<your-ngrok-domain>/api/mpesa/callback` (real mode) |
+| `MPESA_CALLBACK_TOKEN`, `MPESA_PAY_WINDOW_MINUTES`, `MPESA_MOCK_DELAY_MS`, `MPESA_ENV` | Optional: callback secret, minutes an unpaid booking holds its slot (30), mock delay, `sandbox` or `production` |
 
-Emails never crash a request: if sending fails, it is logged and the request continues.
+### `frontend/.env`
 
-### Demo logins (after `npm run seed` or `npm run seed:demo`)
+| Variable | Purpose |
+|---|---|
+| `VITE_API_URL` | Leave empty in development. Set only when the API is on another origin, e.g. `https://estateflow-api.onrender.com/api` |
+| `VITE_API_PROXY` | Dev only: where Vite proxies `/api` (default `http://localhost:5000`) |
 
-Password for all: `Password123!`
+## Demo logins
+
+After `npm run seed` or `npm run seed:demo`. Password for every account: **`Password123!`**
 
 | Role | Email |
 |---|---|
-| admin | admin@estateflow.com |
-| agent | agent@estateflow.com, agent2@estateflow.com |
-| user | user@estateflow.com, user2@estateflow.com |
+| admin | `admin@estateflow.com` |
+| agent | `agent@estateflow.com`, `agent2@estateflow.com` |
+| user | `user@estateflow.com`, `user2@estateflow.com` |
+
+The seed also creates 15 listings in Nairobi, Mombasa, Kisumu, Nakuru, Naivasha and Eldoret with local photos, plus viewings and inquiries in every status.
+
+## Demo guide: emails and M-Pesa
+
+**Emails (Mailtrap).** With the Mailtrap sandbox SMTP settings in `backend/.env`, every email the app sends appears in the Mailtrap inbox within seconds, whatever the recipient address. This makes the demo accounts usable for showing emails. Try: register a new account (welcome), "Forgot password" (reset link), book a viewing (user confirmation, agent alert and admin copy), then log in as the agent and confirm it (viewing confirmed).
+
+**M-Pesa viewing fee.** There is no deposit; M-Pesa is used only for the optional viewing fee (`VIEWING_FEE`, e.g. `500`). "Book a viewing" then has two steps: choose a slot, then **Pay viewing fee with M-Pesa**. The viewing is created as `requested` with the fee `pending` and holds the slot for 30 minutes; the Daraja callback marks it `paid` with the receipt number. Only then is the agent emailed, and only a paid viewing can be confirmed. "Pay later" leaves a **Pay fee** button in *My viewings*.
+
+- **Mock mode** (`MPESA_MOCK=true`, default): no network and no money. Payment is confirmed 3 s after you submit. A phone number ending in `000` simulates the customer cancelling the prompt.
+- **Real sandbox** (`MPESA_MOCK=false`): add the Daraja keys and passkey, run `ngrok http 5000`, set `MPESA_CALLBACK_URL=https://<your-ngrok-domain>/api/mpesa/callback`, restart the backend and pay with a Safaricom number. The STK prompt appears on the phone. If the sandbox misbehaves during a demo, set `MPESA_MOCK=true` and restart.
+
+Code: `backend/utils/mpesa.js` (OAuth token, STK push, callback, mock), `POST /api/viewings/:id/pay`, `backend/routes/mpesa.js`, `frontend/src/components/payment/MpesaPay.jsx`.
 
 ## API (prefix `/api`)
 
@@ -61,39 +177,30 @@ Responses are `{ success, data | message, errors?, pagination? }`. Auth uses an 
 
 | Method & path | Access | Notes |
 |---|---|---|
-| `POST /auth/register` | public | always creates role `user`; sends welcome email; logs in |
+| `POST /auth/register` | public | always creates role `user`; sends the welcome email; logs in |
 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | public / public / logged in | |
-| `POST /auth/forgot-password`, `PUT /auth/reset-password/:token` | public | token: SHA-256 stored, 10 min, single use |
-| `GET /properties` | public | `q, city, type, status, minPrice, maxPrice, bedrooms, bathrooms, featured, agent (id or me), sort (newest, oldest, price_asc, price_desc), page, limit` |
+| `POST /auth/forgot-password`, `PUT /auth/reset-password/:token` | public | SHA-256 of the token stored, 10 min, single use |
+| `GET /properties` | public | `q, city, type, status, minPrice, maxPrice, bedrooms, bathrooms, featured, agent (id or me), sort, page, limit` |
 | `GET /properties/filters`, `GET /properties/:id` | public | |
-| `GET /properties/:id/availability?date=YYYY-MM-DD` | public | free/booked/past slots |
+| `GET /properties/:id/availability?date=YYYY-MM-DD` | public | free, booked and past slots |
 | `POST /properties` | agent, admin | |
 | `PUT /properties/:id`, `DELETE /properties/:id` | owner agent, admin | |
-| `POST /viewings` | logged in | `property, date, timeSlot, message`; 409 if slot taken |
+| `POST /viewings` | logged in | `property, date, timeSlot, message`; 409 if the slot is taken |
 | `GET /viewings`, `GET /viewings/:id` | logged in | user: own, agent: theirs, admin: all |
 | `PUT /viewings/:id/status` | assigned agent, admin | `confirmed`, `declined`, `completed` |
 | `PUT /viewings/:id/cancel` | booking user, admin | |
-| `POST /viewings/:id/pay` | booking user | `phone` (07XX/01XX/254...); sends the M-Pesa STK push for the viewing fee |
-| `POST /mpesa/callback` | Safaricom | marks the viewing paid/failed; unknown or duplicate callbacks are ignored |
+| `POST /viewings/:id/pay` | booking user | `phone` (07XX, 01XX or 254...); sends the STK push |
+| `POST /mpesa/callback` | Safaricom | marks the fee paid or failed; unknown or duplicate callbacks are ignored |
 | `POST /inquiries` | public (`type=general`), logged in (`type=purchase`) | purchase: `property, message, offerAmount?` |
 | `GET /inquiries`, `GET /inquiries/:id` | logged in | scoped by role |
 | `PUT /inquiries/:id/status` | listing agent, admin | `new`, `contacted`, `closed` |
 | `DELETE /inquiries/:id` | author, admin | |
-| `GET /users/favorites`, `POST`/`DELETE /users/favorites/:propertyId` | logged in | |
+| `GET /users/favorites`, `POST` / `DELETE /users/favorites/:propertyId` | logged in | |
 | `PUT /users/me`, `PUT /users/me/password` | logged in | |
 | `GET /admin/stats` | admin | dashboard analytics |
-| `GET /admin/users`, `PUT /admin/users/:id/role`, `DELETE /admin/users/:id` | admin | |
-| `POST /admin/jobs/reminders` | admin | run the 24h viewing reminder job now |
+| `GET /admin/users`, `PUT /admin/users/:id/role`, `DELETE /admin/users/:id` | admin | an admin cannot change or delete their own account |
+| `POST /admin/jobs/reminders` | admin | run the 24 h reminder job now |
 | `GET /reports/:entity?format=csv\|pdf&from&to&status&type` | admin | entity: `properties`, `inquiries`, `viewings` |
-
-## Viewing fee with M-Pesa
-
-When `VIEWING_FEE` is above 0, "Book a viewing" has two steps: choose a slot, then **Pay viewing fee with M-Pesa**. The viewing is created as `requested` with the fee `pending` and holds the slot for 30 minutes. The STK push goes to the user's phone, and the Daraja callback marks it `paid` with the M-Pesa receipt. Only then is the agent emailed (with an admin copy), and only a paid viewing can be confirmed. Users who choose "Pay later" get a **Pay fee** button in *My viewings*. Unpaid bookings are released automatically after the pay window.
-
-- **Mock mode (default, `MPESA_MOCK=true`)**: no network. The pay endpoint returns a fake `CheckoutRequestID` and, 3 s later, feeds a Safaricom-shaped callback into the same handler, so the demo cannot fail. A phone number ending in `000` (e.g. `0712 345 000`) simulates the customer cancelling the prompt.
-- **Real sandbox**: set `MPESA_MOCK=false`, the Daraja keys and passkey, run `ngrok http 5000`, and set `MPESA_CALLBACK_URL=https://<id>.ngrok-free.app/api/mpesa/callback`. Use the sandbox test number from the Daraja portal.
-
-Code: `backend/utils/mpesa.js` (OAuth token, STK push, callback parsing, mock), `POST /api/viewings/:id/pay`, `routes/mpesa.js`; frontend `components/payment/MpesaPay.jsx`.
 
 ## Tests
 
@@ -102,20 +209,39 @@ cd backend
 npm test
 ```
 
-The script (`backend/tests/run-tests.js`) starts the real app in-process against a **separate** database (`estate-flow-test`, override with `TEST_DB_NAME`), seeds it, and runs about 145 checks over every endpoint: auth and reset flows, 401/403 role checks, validation errors, search and filters, double-booked and past slots, the reminder job, CSV/PDF reports, the M-Pesa fee flow (mock STK push, callback, duplicate/unknown callbacks, cancelled prompt, slot release) and an email failure that must not crash a request. Emails are captured in memory, not sent. It refuses to run against the database named in `MONGO_URI`. Set `REPORT_OUT_DIR` to keep the generated sample reports.
+`backend/tests/run-tests.js` starts the real app in-process against a **separate** database (`estate-flow-test`, override with `TEST_DB_NAME`), seeds it and runs 145 checks over every endpoint: register, login and password reset (expired and reused links), 401 for guests and 403 for the wrong role, validation errors, search and filters, double-booked and past slots, the reminder job, CSV and PDF reports, the M-Pesa fee flow (mock STK push, callback, duplicate and unknown callbacks, cancelled prompt, slot release) and an email failure that must not crash a request. Emails are captured in memory, not sent. The runner refuses to use the database named in `MONGO_URI`.
+
+The frontend was tested in the browser (Playwright with Edge) as a guest, user, agent and admin at 390, 768 and 1440 px: every page and dashboard with no horizontal overflow and no console errors, the guest to login to same-property flow for viewing, offer and favourite, booking and paying in mock mode, agent listing create / edit / delete and confirm / decline, admin role change and report downloads, client and server form errors, and 401 / 403 on protected APIs.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home story](docs/screenshots/02-home-story.png) | ![Properties](docs/screenshots/03-properties.png) |
+| Home: StudioStory section | Properties with filters |
+| ![Details](docs/screenshots/04-property-details.png) | ![Book a viewing](docs/screenshots/05-book-viewing.png) |
+| Property details | Book a viewing (date and free slots) |
+| ![User dashboard](docs/screenshots/07-user-dashboard.png) | ![Agent dashboard](docs/screenshots/08-agent-dashboard.png) |
+| User dashboard | Agent dashboard |
+| ![Admin dashboard](docs/screenshots/09-admin-dashboard.png) | ![Mobile details](docs/screenshots/10-details-mobile.png) |
+| Admin analytics | Property details at 390 px |
+
+| ![M-Pesa](docs/screenshots/06-mpesa-pay-mobile.png) | ![Properties mobile](docs/screenshots/12-properties-mobile.png) | ![Admin mobile](docs/screenshots/11-admin-mobile.png) |
+|---|---|---|
+| M-Pesa viewing fee (mobile) | Properties (mobile) | Admin (mobile) |
 
 ## Checklist
 
-- [x] Guests can browse and search without an account (API side)
+- [x] Guests can browse and search without an account; login only when booking a viewing / buying / favouriting, then returns to the same property
 - [x] JWT login/register, bcrypt
 - [x] Role-based access (user, agent, admin)
-- [x] 3+ related collections (User, Property, Inquiry, Viewing)
+- [x] 3+ related collections (User, Property, Viewing, Inquiry)
 - [x] Full CRUD
-- [ ] User dashboard + admin analytics dashboard (API ready: `/admin/stats`)
+- [x] User dashboard + admin analytics dashboard
 - [x] Search and filtering
 - [x] Reports (CSV/PDF)
 - [x] Email on registration + password reset (+ inquiry alert)
-- [ ] Client AND server validation (server done)
-- [ ] Mobile responsive, clean UI
-- [x] M-Pesa (bonus): viewing fee via STK push, mock mode by default
-- [ ] README with screenshots; frontend `.env.example`
+- [x] Client AND server validation
+- [x] Mobile responsive, clean UI
+- [x] M-Pesa (bonus): viewing fee via STK push, mock mode by default, real Daraja sandbox with ngrok
+- [x] README with setup, env vars, demo logins, screenshots; `.env.example` files; clean GitHub repo
