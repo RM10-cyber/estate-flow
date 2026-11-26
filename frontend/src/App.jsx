@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Properties from './pages/Properties';
+import Login from './pages/Login';
 
 // Scroll to top on page change (but not when only the query string changes, e.g. filters).
 function ScrollToTop() {
@@ -20,6 +21,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/properties" element={<Properties />} />
+        <Route path="/login" element={<Login />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
