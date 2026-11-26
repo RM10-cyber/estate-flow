@@ -27,7 +27,7 @@ export default function UsersTable({ onChange }) {
     try {
       await adminApi.setRole(user._id, r);
       list.setData((d) => d.map((u) => (u._id === user._id ? { ...u, role: r } : u)));
-      toast.success(`${user.name} is now ${/^[aeiou]/.test(r) ? 'an' : 'a'} ${r}`);
+      toast.success(`${user.name} is now ${r === 'user' ? 'a' : 'an'} ${r}`); // a user, an agent, an admin
       onChange?.();
     } catch (err) {
       toast.error(parseError(err).message);

@@ -30,7 +30,7 @@ function Overview({ stats }) {
     <div className="flex flex-col gap-[6px]">
       <div className="grid grid-cols-2 gap-[6px] lg:grid-cols-4">
         <StatCard label="Properties" value={t.properties} sub={`${s.propertiesByStatus['for-sale'] || 0} for sale · ${s.propertiesByStatus['for-rent'] || 0} for rent`} />
-        <StatCard label="Users" value={t.users} sub={`${s.usersByRole.user || 0} users · ${s.usersByRole.agent || 0} agents · ${s.usersByRole.admin || 0} admins`} />
+        <StatCard label="Users" value={t.users} sub={['user', 'agent', 'admin'].map((r) => { const n = s.usersByRole[r] || 0; return `${n} ${r}${n === 1 ? '' : 's'}`; }).join(' · ')} />
         <StatCard label="Viewings" value={t.viewings} sub={`${t.upcomingViewings} upcoming`} />
         <StatCard label="Purchase interests" value={s.purchaseInterests.total} sub={`${s.purchaseInterests.byStatus.new || 0} new · ${offers.count} with an offer`} />
         <StatCard label="Offers value" value={formatPriceShort(offers.totalAmount)} sub={offers.count ? `Highest ${formatKES(offers.highestAmount)}` : 'No offers yet'} />
