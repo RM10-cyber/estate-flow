@@ -22,6 +22,7 @@ app.get('/api/health', (req, res) => res.json({ success: true, data: { status: '
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/properties', require('./routes/properties'));
+app.use('/api/viewings', require('./routes/viewings'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/payment', require('./routes/payment'));
 
