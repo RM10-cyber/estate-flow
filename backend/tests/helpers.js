@@ -82,4 +82,15 @@ async function waitForEmail(predicate, timeoutMs = 3000) {
 
 const randomEmail = (prefix = 'user') => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.local`;
 
-module.exports = { Client, tests, section, test, expectStatus, futureDate, waitForEmail, randomEmail };
+// Creates an account with the given role directly in the DB, logs in over HTTP, returns { client, user }.
+async function loginAs(ctx, role, name) {
+  const User = require('../models/User');
+  const email = randomEmail(role);
+  const user = await User.create({ name: name || `Test ${role}`, email, password: 'Password123!', role, phone: '+254711000000' });
+  const client = new Client(ctx.baseUrl, role);
+  const res = await client.post('/auth/login', { email, password: 'Password123!' });
+  expectStatus(res, 200, `login as ${role}: `);
+  return { client, user };
+}
+
+module.exports = { Client, tests, section, test, expectStatus, futureDate, waitForEmail, randomEmail, loginAs };
