@@ -101,6 +101,12 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
+/* Property page: keep the footer clear of the pinned mobile action bar */
+@media (max-width: 1023px) {
+  body:has(.mobile-action-bar) footer { padding-bottom: 76px; }
+  body:has(.mobile-action-bar) .toast-stack { bottom: 84px; }
+}
+
 /* Toast + modal entry */
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
