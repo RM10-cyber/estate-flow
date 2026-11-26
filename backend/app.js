@@ -26,6 +26,7 @@ app.use('/api/viewings', require('./routes/viewings'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/reports', require('./routes/reports'));
 app.use('/api/payment', require('./routes/payment'));
 
 app.use(notFound);
