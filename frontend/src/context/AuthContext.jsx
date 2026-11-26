@@ -24,6 +24,19 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Re-check the session when the tab regains focus, so a role change by an admin (user -> agent)
+  // or a logout elsewhere shows up without a manual reload. Only while logged in.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !user) return;
+      authApi.me()
+        .then(({ data }) => setUser((u) => (u && (u.role !== data.data.role || u.name !== data.data.name) ? data.data : u)))
+        .catch((err) => { if (err.response?.status === 401) setUser(null); }); // ignore network blips
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [user]);
+
   const login = useCallback(async (credentials) => {
     const { data } = await authApi.login(credentials);
     setUser(data.data);
