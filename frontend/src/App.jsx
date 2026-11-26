@@ -4,6 +4,7 @@ import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Properties from './pages/Properties';
 import Login from './pages/Login';
+import Register from './pages/Register';
 
 // Scroll to top on page change (but not when only the query string changes, e.g. filters).
 function ScrollToTop() {
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/properties" element={<Properties />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
