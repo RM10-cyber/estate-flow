@@ -12,7 +12,7 @@ export const SITE_LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
-const OFFICES = [
+export const OFFICES = [
   { city: 'Nairobi', lines: ['Westlands Square, 4th Floor', 'Tel. +254 700 100 001'], photo: '/images/office-01.jpg' },
   { city: 'Mombasa', lines: ['Nyali Centre, Links Road', 'Tel. +254 700 100 002'], photo: '/images/office-02.jpg' },
 ];
