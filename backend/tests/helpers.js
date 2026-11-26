@@ -68,4 +68,18 @@ function futureDate(minDays = 2) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { Client, tests, section, test, expectStatus, futureDate };
+// Emails are sent in the background; poll the in-memory outbox for a matching message.
+async function waitForEmail(predicate, timeoutMs = 3000) {
+  const { outbox } = require('../utils/sendEmail');
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const found = outbox.find(predicate);
+    if (found) return found;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error('Expected email was not sent');
+}
+
+const randomEmail = (prefix = 'user') => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.local`;
+
+module.exports = { Client, tests, section, test, expectStatus, futureDate, waitForEmail, randomEmail };
