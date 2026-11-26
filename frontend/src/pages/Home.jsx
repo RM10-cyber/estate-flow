@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import SitePage from '../components/layout/SitePage';
+import SiteNav from '../components/layout/SiteNav';
+import Footer from '../components/layout/Footer';
+import HomeIntro from '../components/home/HomeIntro';
+import WhereCreativity from '../components/home/WhereCreativity';
+import StudioStory from '../components/home/StudioStory';
 import RollText from '../components/layout/RollText';
 import PropertyCard, { PropertyCardSkeleton } from '../components/property/PropertyCard';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { propertyApi } from '../services/api';
 import { TYPE_LABEL } from '../utils/format';
 
-/* Home: the template's static hero (full-screen photo, 40% black overlay, nav on top in white)
-   followed by featured listings in the portfolio grid, a city index, "how it works" and a
-   white "Let's find your home" band (template Contact "Let's Connect"). */
+/* Home, in the template's home order (real-estate-template app/page.tsx):
+   light top block = nav + animated hero (HomeIntro) + quick search + featured listings,
+   then the "Where creativity" wheel and StudioStory (both copied from the template),
+   then the city index, "how it works", the "Let's find your home" band and the footer.
+   Guests can use everything here; the search and every CTA lead to /properties. */
 
 function Cross() {
   return <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden className="block"><path d="M5 0v10M0 5h10" stroke="currentColor" strokeWidth="1" fill="none" /></svg>;
 }
 
-function Hero({ total }) {
+function QuickSearch({ total }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
@@ -28,46 +35,25 @@ function Hero({ total }) {
   };
 
   return (
-    <section className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden text-white">
-      <div className="absolute inset-0">
-        <img src="/images/hero.jpg" alt="" className="h-full w-full object-cover" fetchpriority="high" />
-        <div className="absolute inset-0 bg-black/40" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
-      </div>
-
-      <div className="relative z-10 px-5 pb-[28px] pt-[140px] lg:pb-[40px]">
-        <p className="label mb-6 opacity-80">{total ? `${total} homes across Kenya` : 'Homes across Kenya'}</p>
-        <h1 className="max-w-[1100px] font-display font-[560] leading-[0.98] tracking-[0.01em]" style={{ fontSize: 'clamp(44px, 7.4vw, 112px)', textWrap: 'balance' }}>
-          Find the home that{' '}
-          <span className="font-serif font-bold italic" style={{ fontSize: '1.075em' }}>fits</span> your life
-        </h1>
-
-        <form onSubmit={submit} role="search" className="mt-10 flex w-full max-w-[860px] flex-col gap-3 sm:flex-row sm:items-center">
-          <label htmlFor="hero-q" className="sr-only">Search by area, city or keyword</label>
-          <input
-            id="hero-q"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Area, city or keyword"
-            className="h-[56px] w-full shrink-0 rounded-pill sm:flex-1 border border-white/40 bg-black/20 px-[24px] text-[16px] text-white outline-none backdrop-blur-sm placeholder:text-white/60 focus:border-white"
-          />
-          <label htmlFor="hero-type" className="sr-only">Property type</label>
-          <select
-            id="hero-type"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            className="h-[56px] cursor-pointer appearance-none rounded-pill border border-white/40 bg-black/20 px-[24px] text-[16px] text-white outline-none backdrop-blur-sm focus:border-white sm:w-[190px]"
-          >
-            <option value="" className="text-ink">Any type</option>
-            {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v} className="text-ink">{l}</option>)}
-          </select>
-          <button type="submit" className="btn btn-white h-[56px] px-[30px]"><RollText text="Search" /></button>
-        </form>
-
-        <div className="mt-[60px] hidden text-[10px] font-medium uppercase leading-none lg:flex">
-          <span className="w-1/2">Scroll down</span>
-          <span className="w-1/2 text-right">Scroll down</span>
+    <section className="px-5 pb-[20px] pt-[70px] lg:pt-[110px]">
+      <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-end">
+        <div>
+          <p className="label text-muted">{total ? `${total} homes across Kenya` : 'Homes across Kenya'}</p>
+          <h2 className="mt-5 max-w-[760px] font-display font-[560] leading-[0.98] tracking-[0.01em]" style={{ fontSize: 'clamp(36px, 4.9vw, 70px)', textWrap: 'balance' }}>
+            Find the home that{' '}
+            <span className="font-serif font-bold italic" style={{ fontSize: '1.075em' }}>fits</span> your life
+          </h2>
         </div>
+        <form onSubmit={submit} role="search" className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+          <label htmlFor="hero-q" className="sr-only">Search by area, city or keyword</label>
+          <input id="hero-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Area, city or keyword" className="field h-[56px] shrink-0 bg-white sm:flex-1" />
+          <label htmlFor="hero-type" className="sr-only">Property type</label>
+          <select id="hero-type" value={type} onChange={(e) => setType(e.target.value)} className="field h-[56px] bg-white sm:w-[180px]">
+            <option value="">Any type</option>
+            {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <button type="submit" className="btn btn-solid h-[56px] px-[30px]"><RollText text="Search" /></button>
+        </form>
       </div>
     </section>
   );
@@ -173,6 +159,7 @@ function LetsFind() {
 }
 
 export default function Home() {
+  useEffect(() => { document.title = 'EstateFlow | Homes across Kenya'; }, []);
   const [featured, setFeatured] = useState([]);
   const [cities, setCities] = useState([]);
   const [total, setTotal] = useState(0);
@@ -203,13 +190,39 @@ export default function Home() {
     return () => { alive = false; };
   }, [attempt]);
 
+  // the featured grid and city list change the page height after mount: re-measure the pinned sections
+  useEffect(() => {
+    if (loading) return undefined;
+    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(id);
+  }, [loading, cities.length]);
+
+  // live numbers for the StudioStory stats column (fall back to its defaults while loading)
+  const stats = total ? [
+    { n: String(total), a: 'Homes', b: 'listed' },
+    { n: String(cities.length), a: 'Cities', b: 'covered' },
+    { n: '24h', a: 'To confirm', b: 'a viewing' },
+    { n: '0', a: 'Fees to', b: 'browse' },
+  ] : undefined;
+
   return (
-    <SitePage theme="dark" overlay>
-      <Hero total={total} />
-      <Featured items={featured} loading={loading} error={error} retry={() => setAttempt((a) => a + 1)} />
-      <Cities cities={cities} />
-      <HowItWorks />
-      <LetsFind />
-    </SitePage>
+    <div className="site-dark min-h-screen bg-black font-sans antialiased">{/* not flex: GSAP disables pin spacing inside flex parents */}
+      <div data-intro="pending" className="home-top">
+        <div className="hi-nav"><SiteNav /></div>
+        <HomeIntro />
+        <div className="hi-after">
+          <QuickSearch total={total} />
+          <Featured items={featured} loading={loading} error={error} retry={() => setAttempt((a) => a + 1)} />
+        </div>
+      </div>
+      <WhereCreativity />
+      <StudioStory stats={stats} />
+      <main className="site-dark">
+        <Cities cities={cities} />
+        <HowItWorks />
+        <LetsFind />
+      </main>
+      <Footer />
+    </div>
   );
 }

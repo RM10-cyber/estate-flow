@@ -121,3 +121,35 @@
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   animation: shimmer 1.4s infinite;
 }
+
+/* ---- Animated home (template components/home/home.css) ----
+   .home-top repeats the light theme tokens on purpose: the .site-light class would also recolour <body>. */
+.home-top {
+  --site-bg: #f0efeb;
+  --site-fg: #111111;
+  --site-muted: #8a8986;
+  --site-line: #d6d5d2;
+  --site-chip: #ffffff;
+  --site-chip-fg: #111111;
+  --site-card: #ffffff;
+  background: var(--site-bg);
+  color: var(--site-fg);
+}
+/* Entry animation (components/home/HomeIntro.jsx, timing in intro.js). The page starts in the "before"
+   state so nothing flashes before the script runs. Desktop only (> 1024px); phones show the page as is. */
+@media (min-width: 1025px) and (prefers-reduced-motion: no-preference) {
+  .home-top[data-intro='pending'] .hi-block { height: 0; }
+  .home-top[data-intro='pending'] .hi-box { transform: scale(0.4); }
+  .home-top[data-intro='pending'] .hi-slide { transform: translateY(-1200px); }
+  .home-top[data-intro='pending'] .hi-title { opacity: 0; }
+  .home-top[data-intro='pending'] .hi-char { transform: translateY(400px); }
+  .home-top[data-intro='pending'] .hi-focus-c { opacity: 0; }
+  .home-top[data-intro='pending'] .hi-nav .nav-chip { opacity: 0; transform: translateY(-100px); }
+  .home-top[data-intro='pending'] .hi-after { visibility: hidden; }
+}
+/* reduced motion: one plain fade */
+@media (prefers-reduced-motion: reduce) {
+  .home-top { transition: opacity 0.6s ease; }
+  .home-top[data-intro='pending'] { opacity: 0; }
+}
+.hi-char { display: inline-block; will-change: transform; }

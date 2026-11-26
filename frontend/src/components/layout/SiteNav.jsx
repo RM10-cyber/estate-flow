@@ -70,7 +70,7 @@ export default function SiteNav() {
   return (
     <header ref={ref} className="relative z-40 h-nav w-full text-[14px]">
       {/* left: account chip */}
-      <div className="absolute left-[11px] top-[15px] lg:left-[24px] lg:top-[14px]">
+      <div className="nav-chip absolute left-[11px] top-[15px] lg:left-[24px] lg:top-[14px]">
         {loading ? (
           <span className="chip size-[30px] opacity-60 lg:size-[32px]" aria-hidden />
         ) : user ? (
@@ -99,7 +99,7 @@ export default function SiteNav() {
         onClick={() => { setMenuOpen((o) => !o); setAccountOpen(false); }}
         aria-expanded={menuOpen}
         aria-controls="site-menu"
-        className="roll-host absolute right-[11px] top-[15px] flex items-center lg:right-[24px] lg:top-[14px]"
+        className="nav-chip roll-host absolute right-[11px] top-[15px] flex items-center lg:right-[24px] lg:top-[14px]"
       >
         <span className="mr-[14px] hidden font-medium leading-[14px] lg:inline-block"><RollText text="Menu" /></span>
         <span className="chip size-[30px] lg:size-[32px]">
