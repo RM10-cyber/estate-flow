@@ -1,7 +1,7 @@
 /*
  * M-Pesa Daraja (Lipa na M-Pesa Online / STK push) for the optional viewing fee.
  *
- * Real mode:  OAuth token -> STK push -> Safaricom calls POST /api/mpesa/callback (needs a public
+ * Real mode:  OAuth token -> STK push -> Safaricom calls POST /api/payments/callback (needs a public
  *             URL, e.g. ngrok) -> handleCallback() marks the viewing paid or failed.
  * Mock mode (MPESA_MOCK=true, default): no network. stkPush() returns a fake CheckoutRequestID and,
  *             after MPESA_MOCK_DELAY_MS (3 s), feeds a Safaricom-shaped callback into the SAME
@@ -49,7 +49,8 @@ async function getAccessToken() {
 
 function callbackUrl() {
   const { callbackUrl: url, callbackToken } = config.mpesa;
-  if (!url) throw new Error('MPESA_CALLBACK_URL is not set (use your public ngrok URL + /api/mpesa/callback)');
+  if (!url) throw new Error('MPESA_CALLBACK_URL is not set (use your public ngrok URL + /api/payments/callback)');
+  if (/mpesa/i.test(new URL(url).pathname)) console.warn('[mpesa] MPESA_CALLBACK_URL contains "mpesa": Daraja ignores such URLs. Use /api/payments/callback');
   if (!callbackToken) return url;
   return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(callbackToken)}`;
 }

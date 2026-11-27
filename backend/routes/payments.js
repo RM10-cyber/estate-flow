@@ -2,7 +2,7 @@ const router = require('express').Router();
 const config = require('../config');
 const { handleCallback } = require('../utils/mpesa');
 
-/* POST /api/mpesa/callback - called by Safaricom (public, no login).
+/* POST /api/payments/callback (alias /api/mpesa/callback) - called by Safaricom (public, no login).
    Optional shared secret: MPESA_CALLBACK_TOKEN must match ?token=. Unknown or duplicate
    callbacks are ignored. Safaricom always gets a 200 "Accepted" so it does not retry forever. */
 router.post('/callback', async (req, res) => {

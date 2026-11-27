@@ -27,7 +27,11 @@ app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/reports', require('./routes/reports'));
-app.use('/api/mpesa', require('./routes/mpesa'));
+// M-Pesa (Daraja) callback. Daraja ignores callback URLs containing the word "mpesa", so the public
+// path is /api/payments/callback; /api/mpesa/callback stays as an alias for older configs.
+const paymentsRouter = require('./routes/payments');
+app.use('/api/payments', paymentsRouter);
+app.use('/api/mpesa', paymentsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -136,9 +136,9 @@ Both folders have an `.env.example`. Real `.env` files are git-ignored and must 
 | `VIEWING_START_HOUR`, `VIEWING_END_HOUR`, `VIEWING_SLOT_MINUTES`, `VIEWING_TZ_OFFSET` | Viewing slots (default 09:00 to 17:00, 60 min, `+03:00`) |
 | `VIEWING_CLOSED_WEEKDAYS`, `VIEWING_MAX_DAYS_AHEAD` | Optional: closed weekdays (default Sunday) and how far ahead bookings are allowed |
 | `ENABLE_CRON` | Hourly 24 h reminder job (on by default) |
-| `MPESA_MOCK` | `true` (default): simulated STK push confirmed after 3 s. `false`: real Daraja sandbox |
+| `MPESA_MOCK` | `true` (default, keep it for the demo): simulated STK push confirmed after 3 s, no money moves. `false`: real Daraja sandbox |
 | `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY` | Daraja sandbox credentials (real mode) |
-| `MPESA_CALLBACK_URL` | Public callback URL, e.g. `https://<your-ngrok-domain>/api/mpesa/callback` (real mode) |
+| `MPESA_CALLBACK_URL` | Public callback URL, e.g. `https://<your-ngrok-domain>/api/payments/callback` (real mode). Daraja ignores callback URLs containing "mpesa" |
 | `MPESA_CALLBACK_TOKEN`, `MPESA_PAY_WINDOW_MINUTES`, `MPESA_MOCK_DELAY_MS`, `MPESA_ENV` | Optional: callback secret, minutes an unpaid booking holds its slot (30), mock delay, `sandbox` or `production` |
 
 ### `frontend/.env`
@@ -166,14 +166,16 @@ The seed also creates 15 listings in Nairobi, Mombasa, Kisumu, Nakuru, Naivasha 
 
 ## Demo guide: emails and M-Pesa
 
-**Emails (Gmail SMTP).** Put the Gmail address and its App Password in `SMTP_USER` / `SMTP_PASS` and restart the backend; the startup log says `Email: SMTP login OK` (or why it failed). Emails go to the real inboxes of the demo accounts. Try: register a new account (welcome), "Forgot password" (reset link), book a viewing as the client (confirmation to the client, alert to the agent, admin copy), then log in as the agent and confirm it (viewing confirmed, to the client). The first emails from a new sender can land in Spam, and Gmail allows about 500 emails a day. If sending fails, the request still succeeds and the error is logged. For an offline demo, `EMAIL_TRANSPORT=log` prints emails instead of sending.
+**Emails: Gmail SMTP for the demo.** `smtp.gmail.com`, port `587` with STARTTLS (`SMTP_SECURE=false`). `SMTP_PASS` is a 16-character Google **App Password** (create it at myaccount.google.com/apppasswords after turning on 2-Step Verification); your normal Gmail password does not work. Put the Gmail address and its App Password in `SMTP_USER` / `SMTP_PASS` and restart the backend; the startup log says `Email: SMTP login OK` (or why it failed). Emails go to the real inboxes of the demo accounts. Try: register a new account (welcome), "Forgot password" (reset link), book a viewing as the client (confirmation to the client, alert to the agent, admin copy), then log in as the agent and confirm it (viewing confirmed, to the client). The first emails from a new sender can land in Spam, and Gmail allows about 500 emails a day. If sending fails, the request still succeeds and the error is logged. For an offline demo, `EMAIL_TRANSPORT=log` prints emails instead of sending.
+
+**Emails: Mailtrap for development.** To catch every email in a test inbox without delivering anything, comment the Gmail lines in `backend/.env` and use the Mailtrap sandbox SMTP instead (`SMTP_HOST=sandbox.smtp.mailtrap.io`, `SMTP_PORT=2525`, and the username and password from Mailtrap's *Email Testing* inbox). Both setups are in `backend/.env.example`. Tests always use an in-memory transport and seeding never sends email.
 
 **M-Pesa viewing fee.** There is no deposit; M-Pesa is used only for the optional viewing fee (`VIEWING_FEE`, e.g. `500`). "Book a viewing" then has two steps: choose a slot, then **Pay viewing fee with M-Pesa**. The viewing is created as `requested` with the fee `pending` and holds the slot for 30 minutes; the Daraja callback marks it `paid` with the receipt number. Only then is the agent emailed, and only a paid viewing can be confirmed. "Pay later" leaves a **Pay fee** button in *My viewings*.
 
 - **Mock mode** (`MPESA_MOCK=true`, default): no network and no money. Payment is confirmed 3 s after you submit. A phone number ending in `000` simulates the customer cancelling the prompt.
-- **Real sandbox** (`MPESA_MOCK=false`): add the Daraja keys and passkey, run `ngrok http 5000`, set `MPESA_CALLBACK_URL=https://<your-ngrok-domain>/api/mpesa/callback`, restart the backend and pay with a Safaricom number. The STK prompt appears on the phone. If the sandbox misbehaves during a demo, set `MPESA_MOCK=true` and restart.
+- **Real sandbox** (`MPESA_MOCK=false`): add the Daraja keys and passkey, run `ngrok http 5000`, set `MPESA_CALLBACK_URL=https://<your-ngrok-domain>/api/payments/callback` (not `/api/mpesa/...`: Daraja ignores callback URLs containing "mpesa"), restart the backend and pay with a Safaricom number. The STK prompt appears on the phone. If the sandbox misbehaves during a demo, set `MPESA_MOCK=true` and restart.
 
-Code: `backend/utils/mpesa.js` (OAuth token, STK push, callback, mock), `POST /api/viewings/:id/pay`, `backend/routes/mpesa.js`, `frontend/src/components/payment/MpesaPay.jsx`.
+Code: `backend/utils/mpesa.js` (OAuth token, STK push, callback, mock), `POST /api/viewings/:id/pay`, `backend/routes/payments.js`, `frontend/src/components/payment/MpesaPay.jsx`.
 
 ## API (prefix `/api`)
 
@@ -194,7 +196,7 @@ Responses are `{ success, data | message, errors?, pagination? }`. Auth uses an 
 | `PUT /viewings/:id/status` | assigned agent, admin | `confirmed`, `declined`, `completed` |
 | `PUT /viewings/:id/cancel` | booking user, admin | |
 | `POST /viewings/:id/pay` | booking user | `phone` (07XX, 01XX or 254...); sends the STK push |
-| `POST /mpesa/callback` | Safaricom | marks the fee paid or failed; unknown or duplicate callbacks are ignored |
+| `POST /payments/callback` (alias `/mpesa/callback`) | Safaricom | marks the fee paid or failed; unknown or duplicate callbacks are ignored |
 | `POST /inquiries` | public (`type=general`), logged in (`type=purchase`) | purchase: `property, message, offerAmount?` |
 | `GET /inquiries`, `GET /inquiries/:id` | logged in | scoped by role |
 | `PUT /inquiries/:id/status` | listing agent, admin | `new`, `contacted`, `closed` |

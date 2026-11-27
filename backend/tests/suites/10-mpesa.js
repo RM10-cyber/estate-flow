@@ -102,17 +102,21 @@ module.exports = (ctx) => {
     expectStatus(await p.agent.client.put(`/viewings/${paidId}/status`, { status: 'confirmed' }), 200);
   });
 
-  test('duplicate / unknown / malformed callbacks are ignored and answered 200', async () => {
+  test('duplicate / unknown / malformed callbacks are ignored and answered 200 (new path and /mpesa alias)', async () => {
     const v = await Viewing.findById(paidId).lean();
     const body = mpesa.mockCallbackBody({ checkoutRequestId: v.fee.mpesa.checkoutRequestId, amount: 500, phone: '254712345678' });
-    const dup = await guest().post('/mpesa/callback', body);
+    const dup = await guest().post('/payments/callback', body);
     expectStatus(dup, 200);
     assert.equal(dup.body.ResultCode, 0);
     const after = await Viewing.findById(paidId).lean();
     assert.equal(after.fee.mpesa.receiptNumber, v.fee.mpesa.receiptNumber); // unchanged
-    const unknown = await guest().post('/mpesa/callback', mpesa.mockCallbackBody({ checkoutRequestId: 'ws_CO_nope', amount: 500, phone: '254712345678' }));
+    const unknown = await guest().post('/payments/callback', mpesa.mockCallbackBody({ checkoutRequestId: 'ws_CO_nope', amount: 500, phone: '254712345678' }));
     expectStatus(unknown, 200);
-    expectStatus(await guest().post('/mpesa/callback', { hello: 'world' }), 200);
+    expectStatus(await guest().post('/payments/callback', { hello: 'world' }), 200);
+    // the old path is kept as an alias
+    const alias = await guest().post('/mpesa/callback', { hello: 'world' });
+    expectStatus(alias, 200);
+    assert.equal(alias.body.ResultCode, 0);
   });
 
   test('cancelled STK prompt (mock phone ending 000) -> failed, then retry succeeds', async () => {
@@ -131,7 +135,7 @@ module.exports = (ctx) => {
     const id = res.body.data._id;
     await Viewing.updateOne({ _id: id }, { 'fee.mpesa.checkoutRequestId': 'ws_CO_REAL_1', 'fee.paymentStatus': 'pending' });
     const body = mpesa.mockCallbackBody({ checkoutRequestId: 'ws_CO_REAL_1', amount: 10, phone: '254712345678' });
-    expectStatus(await guest().post('/mpesa/callback', body), 200);
+    expectStatus(await guest().post('/payments/callback', body), 200);
     const v = await Viewing.findById(id).lean();
     assert.equal(v.fee.paymentStatus, 'failed');
     assert.match(v.fee.mpesa.resultDesc, /less than the fee/);
@@ -141,8 +145,8 @@ module.exports = (ctx) => {
   test('callback token: wrong token is rejected when MPESA_CALLBACK_TOKEN is set', async () => {
     config.mpesa.callbackToken = 'secret-123';
     try {
-      expectStatus(await guest().post('/mpesa/callback?token=wrong', { Body: {} }), 403);
-      expectStatus(await guest().post('/mpesa/callback?token=secret-123', { Body: {} }), 200);
+      expectStatus(await guest().post('/payments/callback?token=wrong', { Body: {} }), 403);
+      expectStatus(await guest().post('/payments/callback?token=secret-123', { Body: {} }), 200);
     } finally { config.mpesa.callbackToken = ''; }
   });
 
