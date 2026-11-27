@@ -2,9 +2,8 @@
  * Seeds demo data in the database from MONGO_URI (or MONGO_DB_NAME if set).
  *   npm run seed            WARNING: wipes users, properties, inquiries and viewings first
  *   npm run seed:demo       keeps existing data; adds the demo accounts, listings, viewings
- *                           and inquiries only if admin@estateflow.com does not exist yet
- * Demo logins (password Password123!): admin@estateflow.com, agent@estateflow.com,
- * agent2@estateflow.com, user@estateflow.com, user2@estateflow.com
+ *                           and inquiries if the demo admin does not exist yet (old demo addresses are renamed)
+ * Demo logins (password Password123!): see USERS below. Seeding never sends an email.
  */
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -15,13 +14,21 @@ const { dateOnly, slotStart } = require('../utils/slots');
 
 const PASSWORD = 'Password123!';
 
+// Real inboxes so the demo emails can be received. LEGACY = the addresses used before, renamed in place by seed:demo.
 const USERS = [
-  { key: 'admin', name: 'Amina Odhiambo', email: 'admin@estateflow.com', role: 'admin', phone: '+254 700 100 001' },
-  { key: 'agent', name: 'Brian Kamau', email: 'agent@estateflow.com', role: 'agent', phone: '+254 711 200 002' },
-  { key: 'agent2', name: 'Grace Wanjiru', email: 'agent2@estateflow.com', role: 'agent', phone: '+254 722 300 003' },
-  { key: 'user', name: 'David Mwangi', email: 'user@estateflow.com', role: 'user', phone: '+254 733 400 004' },
-  { key: 'user2', name: 'Faith Achieng', email: 'user2@estateflow.com', role: 'user', phone: '+254 744 500 005' },
+  { key: 'admin', name: 'Amina Odhiambo', email: 'roy.mvuemba.m@gmail.com', role: 'admin', phone: '+254 700 100 001' },
+  { key: 'agent', name: 'Brian Kamau', email: 'xtremenoob2pro@gmail.com', role: 'agent', phone: '+254 711 200 002' },
+  { key: 'agent2', name: 'Grace Wanjiru', email: 'roymvuemba10+agent2@gmail.com', role: 'agent', phone: '+254 722 300 003' },
+  { key: 'user', name: 'David Mwangi', email: 'rayshfordz@gmail.com', role: 'user', phone: '+254 733 400 004' },
+  { key: 'user2', name: 'Faith Achieng', email: 'roymvuemba10+user2@gmail.com', role: 'user', phone: '+254 744 500 005' },
 ];
+const LEGACY_EMAILS = {
+  admin: 'admin@estateflow.com',
+  agent: 'agent@estateflow.com',
+  agent2: 'agent2@estateflow.com',
+  user: 'user@estateflow.com',
+  user2: 'user2@estateflow.com',
+};
 
 // Images are served by the frontend from frontend/public/images/properties/property-01..16.jpg;
 // listing i gets 3 consecutive photos from that pool.
@@ -58,7 +65,15 @@ async function seed({ quiet = false, keep = false } = {}) {
   const log = (...a) => { if (!quiet) console.log(...a); };
 
   if (keep) {
-    // non-destructive: leave existing data alone, never drop indexes
+    // non-destructive: leave existing data alone, never drop indexes.
+    // Old demo accounts keep their name, role, password and data; only the email changes.
+    for (const u of USERS) {
+      const old = LEGACY_EMAILS[u.key];
+      if (!old || (await User.exists({ email: u.email })) || !(await User.exists({ email: old }))) continue;
+      await User.updateOne({ email: old }, { $set: { email: u.email } });
+      const inq = await Inquiry.updateMany({ email: old }, { $set: { email: u.email } });
+      log(`Renamed ${old} -> ${u.email}${inq.modifiedCount ? ` (and ${inq.modifiedCount} inquiries)` : ''}`);
+    }
     const taken = await User.find({ email: { $in: USERS.map((u) => u.email) } }).select('email');
     if (taken.length) {
       log(`Demo data already present (${taken.map((u) => u.email).join(', ')}). Nothing to do.`);
@@ -131,7 +146,7 @@ async function seed({ quiet = false, keep = false } = {}) {
   return { users, props, viewings, inquiries };
 }
 
-module.exports = { seed, PASSWORD, USERS };
+module.exports = { seed, PASSWORD, USERS, LEGACY_EMAILS };
 
 if (require.main === module) {
   const connectDB = require('../config/db');

@@ -26,17 +26,17 @@ module.exports = {
     authWindowMs: int(process.env.RATE_LIMIT_AUTH_WINDOW_MS, 15 * 60 * 1000),
     authMax: int(process.env.RATE_LIMIT_AUTH_MAX, 20),
   },
+  // Email: Gmail SMTP (smtp.gmail.com:587, STARTTLS) with a Google App Password.
+  // EMAIL_TRANSPORT=memory (tests: kept in an array) or log (printed, never sent) overrides SMTP.
   email: {
-    // 'memory' (tests: keeps sent mails in an array), 'log' (print only), or empty = auto: SMTP > Gmail > log
     transport: process.env.EMAIL_TRANSPORT || '',
-    smtpHost: process.env.SMTP_HOST,
-    smtpPort: int(process.env.SMTP_PORT, 2525),
-    smtpUser: process.env.SMTP_USER,
-    smtpPass: process.env.SMTP_PASS,
-    gmailUser: process.env.EMAIL_USER,
-    gmailPass: process.env.EMAIL_PASS,
-    from: process.env.EMAIL_FROM || `"EstateFlow" <${process.env.EMAIL_USER || 'no-reply@estateflow.com'}>`,
-    adminEmail: process.env.ADMIN_EMAIL || process.env.EMAIL_USER || 'admin@estateflow.com',
+    smtpHost: process.env.SMTP_HOST || 'smtp.gmail.com',
+    smtpPort: int(process.env.SMTP_PORT, 587),
+    smtpSecure: bool(process.env.SMTP_SECURE, false), // true only for port 465; 587 upgrades with STARTTLS
+    smtpUser: process.env.SMTP_USER || '',
+    smtpPass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''), // Google shows app passwords in groups of 4
+    from: process.env.EMAIL_FROM || `"EstateFlow" <${process.env.SMTP_USER || 'no-reply@estateflow.com'}>`,
+    adminEmail: process.env.ADMIN_EMAIL || process.env.SMTP_USER || '',
   },
   viewing: {
     fee: int(process.env.VIEWING_FEE, 0),

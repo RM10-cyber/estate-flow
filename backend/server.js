@@ -8,6 +8,7 @@ async function start() {
   if (config.cronEnabled) require('./jobs/reminders').startReminderJob();
   app.listen(config.port, () => {
     console.log(`EstateFlow API running on http://localhost:${config.port} (${config.env})`);
+    require('./utils/sendEmail').verifyEmailTransport(); // logs whether the Gmail login works
   });
 }
 

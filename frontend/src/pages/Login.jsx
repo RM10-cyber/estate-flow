@@ -79,7 +79,7 @@ export default function Login() {
       </p>
       <div className="mt-10 rounded-[16px] border border-mute-light px-5 py-4 text-[12px] leading-[1.5] text-[#6b6a67]">
         <span className="label text-ink">Demo accounts</span>
-        <p className="mt-2">user@estateflow.com · agent@estateflow.com · admin@estateflow.com</p>
+        <p className="mt-2 break-words">Client: rayshfordz@gmail.com · Agent: xtremenoob2pro@gmail.com · Admin: roy.mvuemba.m@gmail.com</p>
         <p>Password: Password123!</p>
       </div>
     </AuthShell>

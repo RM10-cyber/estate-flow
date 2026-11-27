@@ -128,9 +128,9 @@ Both folders have an `.env.example`. Real `.env` files are git-ignored and must 
 | `MONGO_DB_NAME` | Optional: overrides the database name in `MONGO_URI` |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | JWT signing secret and lifetime (default `1d`) |
 | `COOKIE_SAMESITE`, `RATE_LIMIT_AUTH_MAX` | Optional cookie and auth rate-limit overrides |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | SMTP server; Mailtrap sandbox recommended (`sandbox.smtp.mailtrap.io`, port `2525`) |
-| `EMAIL_USER`, `EMAIL_PASS` | Gmail fallback when `SMTP_HOST` is empty (needs a Google App Password) |
-| `EMAIL_FROM`, `ADMIN_EMAIL` | Sender address; address for admin copies and contact messages |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Gmail SMTP: `smtp.gmail.com`, `587`, `false` (port 587 upgrades to TLS with STARTTLS) |
+| `SMTP_USER`, `SMTP_PASS` | Gmail address and a 16-character Google **App Password** (not the Gmail password). Without them emails are printed, not sent |
+| `EMAIL_FROM`, `ADMIN_EMAIL` | Sender (must be the `SMTP_USER` address for Gmail); address for admin copies (defaults to `SMTP_USER`) |
 | `EMAIL_TRANSPORT` | `log` prints emails to the console instead of sending (tests use `memory`) |
 | `VIEWING_FEE` | Viewing fee in KES paid with M-Pesa; `0` = free viewings, no payment step |
 | `VIEWING_START_HOUR`, `VIEWING_END_HOUR`, `VIEWING_SLOT_MINUTES`, `VIEWING_TZ_OFFSET` | Viewing slots (default 09:00 to 17:00, 60 min, `+03:00`) |
@@ -152,17 +152,21 @@ Both folders have an `.env.example`. Real `.env` files are git-ignored and must 
 
 After `npm run seed` or `npm run seed:demo`. Password for every account: **`Password123!`**
 
-| Role | Email |
-|---|---|
-| admin | `admin@estateflow.com` |
-| agent | `agent@estateflow.com`, `agent2@estateflow.com` |
-| user | `user@estateflow.com`, `user2@estateflow.com` |
+| Role | Name | Email |
+|---|---|---|
+| admin | Amina Odhiambo | `roy.mvuemba.m@gmail.com` |
+| agent | Brian Kamau | `xtremenoob2pro@gmail.com` |
+| agent | Grace Wanjiru | `roymvuemba10+agent2@gmail.com` |
+| user (client) | David Mwangi | `rayshfordz@gmail.com` |
+| user (client) | Faith Achieng | `roymvuemba10+user2@gmail.com` |
+
+The addresses are real inboxes so emails can be shown in a demo. `+agent2` and `+user2` are Gmail plus-addresses: they arrive in the `roymvuemba10@gmail.com` inbox. Seeding never sends an email.
 
 The seed also creates 15 listings in Nairobi, Mombasa, Kisumu, Nakuru, Naivasha and Eldoret with local photos, plus viewings and inquiries in every status.
 
 ## Demo guide: emails and M-Pesa
 
-**Emails (Mailtrap).** With the Mailtrap sandbox SMTP settings in `backend/.env`, every email the app sends appears in the Mailtrap inbox within seconds, whatever the recipient address. This makes the demo accounts usable for showing emails. Try: register a new account (welcome), "Forgot password" (reset link), book a viewing (user confirmation, agent alert and admin copy), then log in as the agent and confirm it (viewing confirmed).
+**Emails (Gmail SMTP).** Put the Gmail address and its App Password in `SMTP_USER` / `SMTP_PASS` and restart the backend; the startup log says `Email: SMTP login OK` (or why it failed). Emails go to the real inboxes of the demo accounts. Try: register a new account (welcome), "Forgot password" (reset link), book a viewing as the client (confirmation to the client, alert to the agent, admin copy), then log in as the agent and confirm it (viewing confirmed, to the client). The first emails from a new sender can land in Spam, and Gmail allows about 500 emails a day. If sending fails, the request still succeeds and the error is logged. For an offline demo, `EMAIL_TRANSPORT=log` prints emails instead of sending.
 
 **M-Pesa viewing fee.** There is no deposit; M-Pesa is used only for the optional viewing fee (`VIEWING_FEE`, e.g. `500`). "Book a viewing" then has two steps: choose a slot, then **Pay viewing fee with M-Pesa**. The viewing is created as `requested` with the fee `pending` and holds the slot for 30 minutes; the Daraja callback marks it `paid` with the receipt number. Only then is the agent emailed, and only a paid viewing can be confirmed. "Pay later" leaves a **Pay fee** button in *My viewings*.
 

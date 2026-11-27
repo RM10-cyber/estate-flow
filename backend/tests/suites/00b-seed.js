@@ -27,7 +27,7 @@ module.exports = (ctx) => {
 
   test('demo user has viewings and inquiries in several statuses', async () => {
     const c = new Client(ctx.baseUrl);
-    await c.post('/auth/login', { email: 'admin@estateflow.com', password: PASSWORD });
+    await c.post('/auth/login', { email: USERS.find((u) => u.role === 'admin').email, password: PASSWORD });
     const stats = (await c.get('/admin/stats')).body.data;
     const vs = stats.viewingsByStatus;
     for (const s of ['requested', 'confirmed', 'declined', 'completed', 'cancelled']) assert.ok(vs[s] >= 1, `no ${s} viewing`);
